@@ -1,2 +1,4 @@
 packages:
   - practice-app
+minimumReleaseAgeExclude:
+  - "@anthropic-ai/sdk@1.22.0"
