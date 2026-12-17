@@ -7,6 +7,7 @@ import { collectEvidence } from "./judge/evidence.ts";
 import { type Judgment, requestJudgment } from "./judge/request-judgment.ts";
 import { findCandidates } from "./query/find-candidates.ts";
 import { type JudgedCandidate, sarifReport } from "./report/sarif-report.ts";
+import { type Approval, checkApprovals } from "./sanitizers/approvals.ts";
 
 type Outcome = Judgment["outcome"];
 
@@ -15,6 +16,7 @@ interface ScanResult {
   reportPath: string;
   judged: JudgedCandidate[];
   counts: Record<Outcome, number>;
+  lapsedApprovals: Approval[];
 }
 
 /** Creating the folder fails if it exists, so a scan can never overwrite another. */
@@ -39,12 +41,14 @@ export async function scan(
   directory: string,
   askClaude: AskClaude,
   runsFolder: string,
+  approvals: Approval[] = [],
 ): Promise<ScanResult> {
   const codebase = loadCodebase(directory);
   const folder = createScanFolder(runsFolder);
   const factsFolder = join(folder, "facts");
 
-  extractFacts(codebase, directory, factsFolder);
+  const { recognized, lapsed } = checkApprovals(approvals, codebase, directory);
+  extractFacts(codebase, directory, factsFolder, recognized);
   const candidates = findCandidates(factsFolder, join(folder, "query"));
   const judged: JudgedCandidate[] = [];
   for (const candidate of candidates) {
@@ -58,5 +62,11 @@ export async function scan(
     reportPath,
     `${JSON.stringify(sarifReport(judged), null, 2)}\n`,
   );
-  return { folder, reportPath, judged, counts: countOutcomes(judged) };
+  return {
+    folder,
+    reportPath,
+    judged,
+    counts: countOutcomes(judged),
+    lapsedApprovals: lapsed,
+  };
 }

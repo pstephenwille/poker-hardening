@@ -5,6 +5,10 @@ import { findCookieReads, findCookieWrites } from "./cookies.ts";
 import { findFlowsBetweenFunctions } from "./flow-between-functions.ts";
 import { findFlowsWithinFunctions } from "./flow-within-functions.ts";
 import { placeOf } from "./place.ts";
+import {
+  findSanitizedResults,
+  type RecognizedSanitizer,
+} from "./recognized-sanitizers.ts";
 import { findSinks, findSources } from "./roles.ts";
 
 type Row = (string | number)[];
@@ -18,6 +22,7 @@ export function extractFacts(
   codebase: Project,
   root: string,
   folder: string,
+  recognized: RecognizedSanitizer[] = [],
 ): void {
   const files = codebase
     .getSourceFiles()
@@ -30,6 +35,9 @@ export function extractFacts(
   const sinks = files.flatMap(findSinks);
   const cookieWrites = files.flatMap(findCookieWrites);
   const cookieReads = files.flatMap(findCookieReads);
+  const sanitizedResults = files.flatMap((file) =>
+    findSanitizedResults(file, recognized),
+  );
 
   const places = [
     ...flows.flatMap((flow) => [flow.from, flow.to]),
@@ -37,6 +45,7 @@ export function extractFacts(
     ...sinks.map((sink) => sink.node),
     ...cookieWrites.map((write) => write.node),
     ...cookieReads.map((read) => read.node),
+    ...sanitizedResults.map((result) => result.call),
   ].map((node) => placeOf(node, root));
   const placeId = (node: Node) => placeOf(node, root).id;
 
@@ -78,5 +87,9 @@ export function extractFacts(
     "cookieRead",
     cookieReads.map((read) => [read.name, placeId(read.node)]),
   );
-  writeRelation(folder, "recognizedSanitizer", []);
+  writeRelation(
+    folder,
+    "recognizedSanitizer",
+    sanitizedResults.map(({ call, kind }) => [placeId(call), kind]),
+  );
 }

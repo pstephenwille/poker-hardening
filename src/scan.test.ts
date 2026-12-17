@@ -1,7 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { loadCodebase } from "./extract/load-codebase.ts";
 import { PRACTICE_APP } from "./planted/right-answers.ts";
+import type { Approval } from "./sanitizers/approvals.ts";
+import {
+  codeFingerprintOf,
+  findFunctionNamed,
+} from "./sanitizers/named-function.ts";
 import { scan } from "./scan.ts";
 import {
   claudeThatAnswers,
@@ -123,5 +129,61 @@ describe("Scanning code with nothing to report", () => {
     expect(
       JSON.parse(readFileSync(reportPath, "utf8")).runs[0].results,
     ).toEqual([]);
+  });
+});
+
+describe("When the practice app's adequate check is approved", () => {
+  const folder = PRACTICE_APP;
+  const file = "src/same-app-path.ts";
+  const functionName = "sameAppPath";
+
+  function approvalWith(codeFingerprint: string): Approval {
+    return {
+      codebase: "@poker-hardening/practice-app",
+      file,
+      functionName,
+      sinkKind: "open-redirect",
+      codeFingerprint,
+      approvedOn: "2026-12-17",
+    };
+  }
+
+  function currentFingerprint(): string {
+    const check = findFunctionNamed(
+      functionName,
+      file,
+      loadCodebase(folder),
+      folder,
+    );
+    return check ? codeFingerprintOf(check, folder) : "not found";
+  }
+
+  test("its candidate is no longer reported or sent to Claude", async () => {
+    const { askClaude, prompts } = claudeThatAnswers(JUDGED_A_FINDING);
+
+    const { lapsedApprovals } = await scan(
+      folder,
+      askClaude,
+      temporaryFolder(),
+      [approvalWith(currentFingerprint())],
+    );
+
+    expect(prompts).toHaveLength(PLANTED_CANDIDATES - 1);
+    expect(lapsedApprovals).toEqual([]);
+  });
+
+  test("the candidate comes back once the approval has lapsed, and the scan says so", async () => {
+    const { askClaude, prompts } = claudeThatAnswers(JUDGED_A_FINDING);
+    const outdated = approvalWith("fingerprint of older code");
+
+    const { lapsedApprovals } = await scan(
+      folder,
+      askClaude,
+      temporaryFolder(),
+      [outdated],
+    );
+
+    expect(prompts).toHaveLength(PLANTED_CANDIDATES);
+    expect(lapsedApprovals).toEqual([outdated]);
   });
 });
