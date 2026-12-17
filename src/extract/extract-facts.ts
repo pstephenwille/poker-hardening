@@ -78,4 +78,5 @@ export function extractFacts(
     "cookieRead",
     cookieReads.map((read) => [read.name, placeId(read.node)]),
   );
+  writeRelation(folder, "recognizedSanitizer", []);
 }

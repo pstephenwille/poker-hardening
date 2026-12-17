@@ -5,7 +5,8 @@
 .decl sink(place: symbol, kind: symbol)
 .decl cookieWrite(name: symbol, place: symbol)
 .decl cookieRead(name: symbol, place: symbol)
-.input flow, source, sink, cookieWrite, cookieRead
+.decl recognizedSanitizer(place: symbol, kind: symbol)
+.input flow, source, sink, cookieWrite, cookieRead, recognizedSanitizer
 
 .decl movesTo(from: symbol, to: symbol)
 movesTo(from, to) :- flow(from, to).
@@ -18,7 +19,10 @@ redirect(place) :- sink(place, "open-redirect").
 
 .decl reachedFrom(source: symbol, place: symbol)
 reachedFrom(source, source) :- source(source).
-reachedFrom(source, next) :- reachedFrom(source, place), movesTo(place, next).
+reachedFrom(source, next) :-
+    reachedFrom(source, place),
+    movesTo(place, next),
+    !recognizedSanitizer(next, "open-redirect").
 
 .decl leadsTo(place: symbol, sink: symbol)
 leadsTo(sink, sink) :- redirect(sink).
@@ -34,4 +38,5 @@ candidateStep(source, sink, from, to) :-
     candidate(source, sink),
     reachedFrom(source, from),
     movesTo(from, to),
+    reachedFrom(source, to),
     leadsTo(to, sink).
