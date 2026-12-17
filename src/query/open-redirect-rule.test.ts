@@ -10,6 +10,7 @@ interface Facts {
   sink?: string[][];
   cookieWrite?: string[][];
   cookieRead?: string[][];
+  recognizedSanitizer?: string[][];
 }
 
 const toRows = (rows: string[][] = []) =>
@@ -22,6 +23,7 @@ function query(facts: Facts) {
     "sink.facts": toRows(facts.sink),
     "cookieWrite.facts": toRows(facts.cookieWrite),
     "cookieRead.facts": toRows(facts.cookieRead),
+    "recognizedSanitizer.facts": toRows(facts.recognizedSanitizer),
   });
   runSouffle({
     rulePath: "rules/open-redirect.dl",
@@ -147,4 +149,46 @@ describe("A value written to a cookie comes back wherever that cookie is read", 
       ]);
     },
   );
+});
+
+describe("A recognized sanitizer's result can be trusted", () => {
+  const SANITIZED = [
+    ["input", "sanitized value"],
+    ["sanitized value", "destination"],
+  ];
+
+  test("so a path through it is not a candidate", () => {
+    const { candidates, steps } = query({
+      source: [["input"]],
+      flow: SANITIZED,
+      recognizedSanitizer: [["sanitized value", REDIRECT]],
+      sink: [["destination", REDIRECT]],
+    });
+
+    expect(candidates).toEqual([]);
+    expect(steps).toEqual([]);
+  });
+
+  test("but a direct path beside it still is, and only that path is shown", () => {
+    const { candidates, steps } = query({
+      source: [["input"]],
+      flow: [...SANITIZED, ["input", "destination"]],
+      recognizedSanitizer: [["sanitized value", REDIRECT]],
+      sink: [["destination", REDIRECT]],
+    });
+
+    expect(candidates).toEqual([["input", "destination"]]);
+    expect(steps).toEqual([["input", "destination", "input", "destination"]]);
+  });
+
+  test("only for the kind of sink it was approved for", () => {
+    const { candidates } = query({
+      source: [["input"]],
+      flow: SANITIZED,
+      recognizedSanitizer: [["sanitized value", "another-kind"]],
+      sink: [["destination", REDIRECT]],
+    });
+
+    expect(candidates).toEqual([["input", "destination"]]);
+  });
 });
