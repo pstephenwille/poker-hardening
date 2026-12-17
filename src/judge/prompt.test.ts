@@ -27,6 +27,22 @@ describe("What Claude is shown about a candidate", () => {
     );
   });
 
+  test("says that a call whose code is missing was assumed to pass its input on", () => {
+    const { instructions } = buildPrompt(practiceAppEvidence("/continue"));
+
+    expect(instructions).toContain(
+      "When the code of a call is not shown, the analyzer could not find it and assumed that the result depends on the input.",
+    );
+  });
+
+  test("says that a step from writing to reading a cookie joins two requests", () => {
+    const { instructions } = buildPrompt(practiceAppEvidence("/resume"));
+
+    expect(instructions).toContain(
+      "The path can go from writing a cookie to reading it in a later request.",
+    );
+  });
+
   test.each(routesAnswered("finding", "cleared"))(
     "does not reveal the right answer for %s",
     (route) => {
