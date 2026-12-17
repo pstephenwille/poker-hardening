@@ -14,7 +14,7 @@ Each task is one GitHub issue and one pull request, and the pull request ticks o
 
 - [x] 2.1 Create `practice-app/` as a Hono app with the two planted vulnerabilities: a redirect straight to a query string value, and one behind a check that only tests for a leading `/`; verify with request tests that each one redirects to `//evil.example`
 - [x] 2.2 Add the three safe look-alikes: an adequate check in another file, a fixed address, and a `redirect` method that isn't Hono's; verify with request tests that none of them redirects to another site
-- [ ] 2.3 Record the right answer for all six cases in `practice-app/planted.json`; verify with a test that every route in the app has an entry and that no source file contains "vulnerable", "safe" or "unsafe"
+- [x] 2.3 Record the right answer for all six cases in `practice-app/planted.json`; verify with a test that every route in the app has an entry and that no source file contains "vulnerable", "safe" or "unsafe"
 - [ ] 2.4 Document in `README.md` how to add a planted vulnerability, including why its code must not hint at the answer; verify that the steps match how 2.1 to 2.3 were done
 - [x] 2.5 Fix `/account`, which let `/..//evil.example` through, and keep its original check on a new route as a third planted vulnerability; verify with request tests that `/account` stays in the app and the new route leaves it
 
