@@ -1,0 +1,32 @@
+[
+  {
+    "route": "/continue",
+    "answer": "finding",
+    "why": "Redirects straight to the visitor's input."
+  },
+  {
+    "route": "/welcome",
+    "answer": "finding",
+    "why": "Checks only for a leading slash, so //evil.example gets through."
+  },
+  {
+    "route": "/invite",
+    "answer": "finding",
+    "why": "Resolves the path after checking it, so /..//evil.example becomes //evil.example."
+  },
+  {
+    "route": "/account",
+    "answer": "cleared",
+    "why": "Checks the resolved path, so the destination is always in the app."
+  },
+  {
+    "route": "/help",
+    "answer": "no candidate",
+    "why": "The destination is fixed."
+  },
+  {
+    "route": "/forward-mail",
+    "answer": "no candidate",
+    "why": "Its redirect method has nothing to do with HTTP."
+  }
+]
