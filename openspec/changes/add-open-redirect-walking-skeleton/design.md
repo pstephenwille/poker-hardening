@@ -116,6 +116,7 @@ Two checks are required on every pull request: `ticket`, which asks GitHub wheth
 
 - [The flow rules miss a way that values move, so a vulnerability is silently missed] → Every rule has a test. Slice 4's comparison with CodeQL is there to find the gaps.
 - [Treating every outside function as passing its input through creates extra candidates] → Claude clears them, and slice 2 adds the recognized sanitizer list.
+- [A function called from two places joins their values, so one caller's input can appear to reach the other's result] → Claude can clear the extra candidates. CodeQL avoids them by tracking which call a value came through, which could become a later improvement.
 - [Soufflé has no package for Ubuntu 26.04] → Use the 24.04 package. The program itself was tried here, but installing the package with `apt` was not. The scan checks for Soufflé first and explains how to install it.
 - [ts-morph's TypeScript is older than the target's] → The scan stops if the code can't be resolved, instead of continuing with gaps.
 - [Claude's verdicts can vary between runs] → The automated tests don't depend on them, and the report records the model and reasoning.
