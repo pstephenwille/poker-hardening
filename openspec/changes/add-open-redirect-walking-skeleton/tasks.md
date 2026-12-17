@@ -35,7 +35,7 @@ Each task is one GitHub issue and one pull request, and the pull request ticks o
 ## 5. Judge candidates
 
 - [x] 5.1 Build the prompt from the path and the full text of every function on it; verify with a test that the cross-file check's code is included and nothing from `planted.json` is
-- [ ] 5.2 Get a structured verdict from Claude Opus 5.5; verify with a stand-in client that a valid answer becomes a verdict
+- [x] 5.2 Get a structured verdict from Claude Opus 5.5; verify with a stand-in client that a valid answer becomes a verdict
 - [ ] 5.3 Mark declined and cut-off answers as unjudged and carry on with the rest, but stop the scan on credential and service errors; verify with stand-in tests for each
 
 ## 6. Report

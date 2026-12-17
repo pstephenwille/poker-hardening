@@ -71,12 +71,12 @@ This is the idea; the real file also declares types. A second output, `candidate
 
 ### Claude returns a structured verdict
 
-- The official TypeScript SDK's `messages.parse` is used with a Zod schema: outcome, severity and reasoning. The schema rejects anything else.
+- The official TypeScript SDK requests an answer in a fixed shape: reasoning, then a severity. A severity of `none` means the candidate is cleared, so an answer can't contradict itself.
 - The model is `claude-opus-5-5` with effort set to `high`. That model's default is `medium`, and a wrong "not vulnerable" costs more than extra thinking.
 - Claude gets the ordered path and the full text of every function on it.
 - `stop_reason` is checked before the answer is read. `refusal` and `max_tokens` make the candidate unjudged.
 - The SDK can retry a declined request on another model. It is left off, because slice 6 compares models by their verdicts and each verdict must come from a known model.
-- The judge is passed in as a function, so tests use a stand-in and cost nothing.
+- Tests run the real SDK against canned network responses, so they cost nothing.
 
 ### SARIF expresses all three outcomes
 
