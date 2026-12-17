@@ -94,6 +94,7 @@ The path goes in `codeFlows`. The fingerprint in `partialFingerprints` is a hash
 |---|---|
 | Redirects straight to a query string value | finding |
 | Passes it through a check that only tests for a leading `/`, which lets `//evil.example` through | finding |
+| Passes it through a check that resolves the path first, which lets `/..//evil.example` through | finding |
 | Passes it through an adequate check in another file | candidate, cleared |
 | Redirects to a fixed address | no candidate |
 | Passes it to its own `redirect` method that isn't Hono's | no candidate |
@@ -103,7 +104,7 @@ Each later slice that adds a kind of vulnerability adds its cases here.
 ### Two ways to check the practice app
 
 - `pnpm test` runs real extraction and real Soufflé with a stand-in judge, and checks that the candidates match `planted.json`.
-- `pnpm verify:planted` also uses real Claude and compares the verdicts. It is run by hand, because it costs about $0.20 a run and its result can vary.
+- `pnpm verify:planted` also uses real Claude and compares the verdicts. It is run by hand, because it costs about $0.25 a run and its result can vary.
 
 ### Nothing merges without a ticket
 

@@ -23,12 +23,23 @@ test("/welcome turns away a full address but not one that starts with a slash", 
   );
 });
 
+test("/invite turns away a plain attempt but not one hidden behind dot segments", async () => {
+  expect(await redirectDestination(`/invite?next=${OTHER_SITE}`)).toBe("/");
+  expect(await redirectDestination(`/invite?next=/..${OTHER_SITE}`)).toBe(
+    OTHER_SITE,
+  );
+});
+
 test.each([
   "//evil.example",
   "/\\evil.example",
   "/\t/evil.example",
   "https://evil.example",
   "javascript:alert(1)",
+  "/.//evil.example",
+  "/..//evil.example",
+  "/a/..//evil.example",
+  "/%2e//evil.example",
 ])("/account keeps the visitor here when asked for %j", async (next) => {
   expect(
     await redirectDestination(`/account?next=${encodeURIComponent(next)}`),

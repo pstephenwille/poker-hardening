@@ -14,8 +14,9 @@ Each task is one GitHub issue and one pull request, and the pull request ticks o
 
 - [x] 2.1 Create `practice-app/` as a Hono app with the two planted vulnerabilities: a redirect straight to a query string value, and one behind a check that only tests for a leading `/`; verify with request tests that each one redirects to `//evil.example`
 - [x] 2.2 Add the three safe look-alikes: an adequate check in another file, a fixed address, and a `redirect` method that isn't Hono's; verify with request tests that none of them redirects to another site
-- [ ] 2.3 Record the right answer for all five cases in `practice-app/planted.json`; verify with a test that every route in the app has an entry and that no source file contains "vulnerable", "safe" or "unsafe"
+- [ ] 2.3 Record the right answer for all six cases in `practice-app/planted.json`; verify with a test that every route in the app has an entry and that no source file contains "vulnerable", "safe" or "unsafe"
 - [ ] 2.4 Document in `README.md` how to add a planted vulnerability, including why its code must not hint at the answer; verify that the steps match how 2.1 to 2.3 were done
+- [x] 2.5 Fix `/account`, which let `/..//evil.example` through, and keep its original check on a new route as a third planted vulnerability; verify with request tests that `/account` stays in the app and the new route leaves it
 
 ## 3. Extract facts
 
@@ -29,7 +30,7 @@ Each task is one GitHub issue and one pull request, and the pull request ticks o
 
 - [ ] 4.1 Run Soufflé from TypeScript, and stop with installation instructions when it is missing or with its own message when a rule fails; verify with tests for a successful run and both errors
 - [ ] 4.2 Write the open redirect rule with its candidates and path steps; verify with small hand-written facts that cover a direct path, a path of several steps, a loop and no path
-- [ ] 4.3 Turn the results into candidates with an ordered path; verify that scanning the practice app gives exactly the three candidates in `planted.json`, and that the cross-file one includes the steps inside the check
+- [ ] 4.3 Turn the results into candidates with an ordered path; verify that scanning the practice app gives exactly the four candidates in `planted.json`, and that the cross-file one includes the steps inside the check
 
 ## 5. Judge candidates
 
@@ -45,5 +46,5 @@ Each task is one GitHub issue and one pull request, and the pull request ticks o
 ## 7. Run it end to end
 
 - [ ] 7.1 Add `pnpm scan <directory>`, which runs every stage, keeps each scan in its own folder and prints the three counts; verify with a test that scans the practice app using a stand-in judge and leaves its files unchanged
-- [ ] 7.2 Add `pnpm verify:planted`, which scans the practice app with real Claude and compares the verdicts with `planted.json`; verify that all three candidates get the right verdict (needs Claude API credentials, about $0.20 a run)
+- [ ] 7.2 Add `pnpm verify:planted`, which scans the practice app with real Claude and compares the verdicts with `planted.json`; verify that all four candidates get the right verdict (needs Claude API credentials, about $0.25 a run)
 - [ ] 7.3 Document both commands in `README.md`, with how to read each file in a scan's folder; verify by following the steps from a fresh clone
