@@ -45,6 +45,6 @@ Each task is one GitHub issue and one pull request, and the pull request ticks o
 
 ## 7. Run it end to end
 
-- [ ] 7.1 Add `pnpm scan <directory>`, which runs every stage, keeps each scan in its own folder and prints the three counts; verify with a test that scans the practice app using a stand-in judge and leaves its files unchanged
+- [x] 7.1 Add `pnpm scan <directory>`, which runs every stage, keeps each scan in its own folder and prints the three counts; verify with a test that scans the practice app using a stand-in judge and leaves its files unchanged
 - [ ] 7.2 Add `pnpm verify:planted`, which scans the practice app with real Claude and compares the verdicts with `planted.json`; verify that all four candidates get the right verdict (needs Claude API credentials, about $0.25 a run)
 - [ ] 7.3 Document both commands in `README.md`, with how to read each file in a scan's folder; verify by following the steps from a fresh clone

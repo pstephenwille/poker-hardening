@@ -18,13 +18,17 @@ interface SentRequest {
  * The real SDK runs against a canned network response, so its own parsing and error
  * types are tested too.
  */
-export function claudeThatAnswers(answer: StandInAnswer) {
+export function claudeThatAnswers(
+  usualAnswer: StandInAnswer,
+  firstAnswer: StandInAnswer = usualAnswer,
+) {
   const requests: SentRequest[] = [];
   const client = new Anthropic({
     apiKey: "stand-in",
     maxRetries: 0,
     fetch: async (_url, init) => {
       requests.push(JSON.parse(String(init?.body)));
+      const answer = requests.length === 1 ? firstAnswer : usualAnswer;
       const status = answer.status ?? 200;
       const body =
         status === 200
