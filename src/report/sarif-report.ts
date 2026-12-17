@@ -1,0 +1,99 @@
+import type { Location, Log, Result } from "sarif";
+import type { Place } from "../extract/place.ts";
+import type { Evidence } from "../judge/evidence.ts";
+import {
+  JUDGE_MODEL,
+  type Judgment,
+  type Severity,
+} from "../judge/request-judgment.ts";
+
+export interface JudgedCandidate {
+  evidence: Evidence;
+  judgment: Judgment;
+}
+
+const SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json";
+
+const LEVEL_OF_SEVERITY: Record<Severity, Result.level> = {
+  critical: "error",
+  high: "error",
+  medium: "warning",
+  low: "note",
+};
+
+const OPEN_REDIRECT_RULE = {
+  id: "open-redirect",
+  shortDescription: {
+    text: "A visitor's input decides where the browser is sent",
+  },
+  helpUri: "https://cwe.mitre.org/data/definitions/601.html",
+};
+
+function locationOf(place: Place): Location {
+  return {
+    physicalLocation: {
+      artifactLocation: { uri: encodeURI(place.file), uriBaseId: "%SRCROOT%" },
+      region: {
+        startLine: place.startLine,
+        startColumn: place.startColumn,
+        endLine: place.endLine,
+        endColumn: place.endColumn,
+      },
+    },
+  };
+}
+
+function describeJudgment(
+  judgment: Judgment,
+): Pick<Result, "kind" | "level" | "message" | "properties"> {
+  switch (judgment.outcome) {
+    case "finding":
+      return {
+        kind: "fail",
+        level: LEVEL_OF_SEVERITY[judgment.severity],
+        message: { text: judgment.reasoning },
+        properties: { severity: judgment.severity },
+      };
+    case "cleared":
+      return {
+        kind: "pass",
+        level: "none",
+        message: { text: judgment.reasoning },
+      };
+    case "unjudged":
+      return {
+        kind: "open",
+        level: "none",
+        message: { text: `Not judged: ${judgment.reason}` },
+      };
+  }
+}
+
+function resultFor({ evidence, judgment }: JudgedCandidate): Result {
+  const steps = evidence.steps.map(({ place, text }) => ({
+    location: { ...locationOf(place), message: { text } },
+  }));
+  return {
+    ruleId: evidence.candidate.kind,
+    ...describeJudgment(judgment),
+    locations: [locationOf(evidence.candidate.sink)],
+    codeFlows: [{ threadFlows: [{ locations: steps }] }],
+  };
+}
+
+export function sarifReport(judged: JudgedCandidate[]): Log {
+  return {
+    $schema: SARIF_SCHEMA,
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: { name: "poker-hardening", rules: [OPEN_REDIRECT_RULE] },
+        },
+        columnKind: "utf16CodeUnits",
+        properties: { judgeModel: JUDGE_MODEL },
+        results: judged.map(resultFor),
+      },
+    ],
+  };
+}
