@@ -18,6 +18,33 @@ This prints how many candidates ended up in each group:
 
 **"Findings: 0" doesn't mean that an app is safe.** The scanner only looks for open redirects that start from the query string.
 
+### Trusting a sanitizer
+
+When Claude clears a candidate because of one function, the scan suggests trusting that function. Nothing changes until a person approves it:
+
+```sh
+pnpm approve-sanitizer ../backend-poker-timer/packages/api src/auth/return-to.ts sanitizeReturnTo
+```
+
+This shows the function and everything it uses, and asks you to type `yes`. Read the code as an attacker would: is there any input for which the result isn't safe? The approval is saved in `recognized-sanitizers.json`, which you commit through a pull request. From then on, redirects that use the function's result aren't reported or sent to Claude.
+
+If the function or anything it uses changes, the approval stops applying and the scan says so. Approve it again after reading the new code.
+
+### Scanning an older version
+
+This scans the backend from just before its sign-in redirect was fixed, without touching your working copy:
+
+```sh
+git -C ../backend-poker-timer worktree add --detach /tmp/backend-before-fix e805b82
+(cd /tmp/backend-before-fix && pnpm install --frozen-lockfile)
+pnpm scan /tmp/backend-before-fix/packages/api
+git -C ../backend-poker-timer worktree remove --force /tmp/backend-before-fix
+```
+
+It gives one finding: `/..//evil.example` got past `sanitizeReturnTo`. Scanning the current version clears the same redirect.
+
+### Files from a scan
+
 Each scan keeps its evidence in its own folder under `runs/`:
 
 | File                                                | What it holds                                                                                            |
@@ -27,6 +54,7 @@ Each scan keeps its evidence in its own folder under `runs/`:
 | `facts/source.facts`                                | Where a visitor's input enters                                                                           |
 | `facts/sink.facts`                                  | Where a redirect gets its destination                                                                    |
 | `facts/cookieWrite.facts`, `facts/cookieRead.facts` | Each cookie's name, and where it is written and read. `*` means the name is only known when the app runs |
+| `facts/recognizedSanitizer.facts`                   | Each result of an approved sanitizer, where a path stops                                                 |
 | `query/candidate.csv`                               | Each path's start and end                                                                                |
 | `query/candidateStep.csv`                           | The steps along each path                                                                                |
 | `report.sarif`                                      | The results, with Claude's reasoning and the path for each one                                           |
