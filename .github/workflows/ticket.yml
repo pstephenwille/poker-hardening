@@ -1,0 +1,41 @@
+name: Ticket
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: ticket-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ticket:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require a linked issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          REPOSITORY: ${{ github.event.repository.name }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: |
+          linked_issues=$(gh api graphql \
+            -F owner="$OWNER" -F repository="$REPOSITORY" -F pullRequest="$PULL_REQUEST" \
+            -f query='
+              query($owner: String!, $repository: String!, $pullRequest: Int!) {
+                repository(owner: $owner, name: $repository) {
+                  pullRequest(number: $pullRequest) {
+                    closingIssuesReferences(first: 10) { nodes { number } }
+                  }
+                }
+              }' \
+            --jq '.data.repository.pullRequest.closingIssuesReferences.nodes | map("#\(.number)") | join(", ")')
+          if [[ -z "$linked_issues" ]]; then
+            echo "::error::This pull request links no issue. Add a line such as 'Closes #12' to its description."
+            exit 1
+          fi
+          echo "Linked issues: $linked_issues"
