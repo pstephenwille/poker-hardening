@@ -3,7 +3,6 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "practice-app/**/*.test.ts"],
-    passWithNoTests: true,
     testTimeout: 30_000,
   },
 });
