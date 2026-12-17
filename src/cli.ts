@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { askClaudeCode } from "./judge/ask-claude-code.ts";
 import { scan } from "./scan.ts";
 
 const RUNS_FOLDER = "runs";
@@ -9,7 +9,7 @@ async function runScan(directory: string | undefined): Promise<void> {
   }
   const { counts, reportPath } = await scan(
     directory,
-    new Anthropic(),
+    askClaudeCode,
     RUNS_FOLDER,
   );
   console.log(

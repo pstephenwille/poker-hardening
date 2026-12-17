@@ -30,5 +30,5 @@ None.
 
 - **New code:** the whole pipeline, since the repo holds only documents today.
 - **New tools:** Soufflé 2.5 must be installed on the machine that runs scans.
-- **Claude API:** scans send code excerpts to Anthropic and cost money, roughly $0.06 per candidate.
+- **Claude Code:** scans need it installed and signed in. They send code excerpts to Anthropic and count toward the owner's plan.
 - **Poker-timer repos:** not changed or scanned by this change.

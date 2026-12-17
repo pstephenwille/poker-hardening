@@ -41,9 +41,9 @@ The system SHALL mark a candidate as unjudged, with the reason, when the judge d
 - **THEN** the candidate is marked unjudged
 
 ### Requirement: Stop when the judge cannot be reached
-The system SHALL stop the scan with an error when the judging service rejects the credentials or stays unavailable after retries.
+The system SHALL stop the scan with an error when the judging service isn't available, for example because nobody is signed in.
 
-#### Scenario: Credentials are missing
-- **WHEN** a scan has candidates to judge and no valid credentials for the judging service
-- **THEN** the scan fails with an error that says how to provide them
+#### Scenario: Nobody is signed in
+- **WHEN** a scan has candidates to judge and nobody is signed in to the judging service
+- **THEN** the scan fails with the judging service's own message
 - **AND** no report is written

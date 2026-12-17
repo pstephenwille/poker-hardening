@@ -1,57 +1,39 @@
-import Anthropic from "@anthropic-ai/sdk";
+import type { AskClaude, ClaudeResponse } from "../judge/ask-claude-code.ts";
+import type { Prompt } from "../judge/prompt.ts";
 
-interface StandInAnswer {
-  status?: number;
-  stop_reason?: string;
-  stop_details?: { type: "refusal"; category: string | null };
-  text?: string;
-}
+export const JUDGED_A_FINDING: ClaudeResponse = {
+  isError: false,
+  subtype: "success",
+  stopReason: "tool_use",
+  message: "",
+  answer: { reasoning: "Any site is accepted.", severity: "medium" },
+  models: ["claude-opus-5-5"],
+};
 
-interface SentRequest {
-  model: string;
-  system: string;
-  messages: { content: string }[];
-  output_config: { effort: string };
-}
+export const DECLINED: ClaudeResponse = {
+  ...JUDGED_A_FINDING,
+  stopReason: "refusal",
+  message: "I can't help with that.",
+  answer: undefined,
+};
 
-/**
- * The real SDK runs against a canned network response, so its own parsing and error
- * types are tested too.
- */
+export const NOT_SIGNED_IN: ClaudeResponse = {
+  ...JUDGED_A_FINDING,
+  isError: true,
+  stopReason: "stop_sequence",
+  message: "Not logged in · Please run /login",
+  answer: undefined,
+  models: [],
+};
+
 export function claudeThatAnswers(
-  usualAnswer: StandInAnswer,
-  firstAnswer: StandInAnswer = usualAnswer,
+  usualResponse: ClaudeResponse,
+  firstResponse: ClaudeResponse = usualResponse,
 ) {
-  const requests: SentRequest[] = [];
-  const client = new Anthropic({
-    apiKey: "stand-in",
-    maxRetries: 0,
-    fetch: async (_url, init) => {
-      requests.push(JSON.parse(String(init?.body)));
-      const answer = requests.length === 1 ? firstAnswer : usualAnswer;
-      const status = answer.status ?? 200;
-      const body =
-        status === 200
-          ? {
-              id: "msg_stand_in",
-              type: "message",
-              role: "assistant",
-              model: "claude-opus-5-5",
-              content:
-                answer.text === undefined
-                  ? []
-                  : [{ type: "text", text: answer.text, citations: null }],
-              stop_reason: answer.stop_reason ?? "end_turn",
-              stop_details: answer.stop_details ?? null,
-              stop_sequence: null,
-              usage: { input_tokens: 1, output_tokens: 1 },
-            }
-          : { type: "error", error: { type: "error", message: "stand-in" } };
-      return new Response(JSON.stringify(body), {
-        status,
-        headers: { "content-type": "application/json" },
-      });
-    },
-  });
-  return { client, requests };
+  const prompts: Prompt[] = [];
+  const askClaude: AskClaude = async (prompt) => {
+    prompts.push(prompt);
+    return prompts.length === 1 ? firstResponse : usualResponse;
+  };
+  return { askClaude, prompts };
 }
