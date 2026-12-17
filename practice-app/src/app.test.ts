@@ -22,3 +22,33 @@ test("/welcome turns away a full address but not one that starts with a slash", 
     OTHER_SITE,
   );
 });
+
+test.each([
+  "//evil.example",
+  "/\\evil.example",
+  "/\t/evil.example",
+  "https://evil.example",
+  "javascript:alert(1)",
+])("/account keeps the visitor here when asked for %j", async (next) => {
+  expect(
+    await redirectDestination(`/account?next=${encodeURIComponent(next)}`),
+  ).toBe("/");
+});
+
+test("/account follows a path within the app", async () => {
+  expect(await redirectDestination("/account?next=/settings?tab=email")).toBe(
+    "/settings?tab=email",
+  );
+});
+
+test("/help always goes to the same page", async () => {
+  expect(await redirectDestination(`/help?next=${OTHER_SITE}`)).toBe(
+    "/support",
+  );
+});
+
+test("/forward-mail does not redirect the visitor", async () => {
+  expect(await redirectDestination(`/forward-mail?to=${OTHER_SITE}`)).toBe(
+    null,
+  );
+});
