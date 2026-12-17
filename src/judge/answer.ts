@@ -6,4 +6,7 @@ export const Answer = zod.strictObject({
   severity: zod.enum(["none", "low", "medium", "high", "critical"]),
 });
 
-export const ANSWER_JSON_SCHEMA = JSON.stringify(zod.toJSONSchema(Answer));
+/** Claude Code rejects the newer schema version that Zod writes by default. */
+export const ANSWER_JSON_SCHEMA = JSON.stringify(
+  zod.toJSONSchema(Answer, { target: "draft-7" }),
+);
