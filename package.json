@@ -10,7 +10,8 @@
     "format": "biome check --write .",
     "check": "biome ci .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "scan": "node src/cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

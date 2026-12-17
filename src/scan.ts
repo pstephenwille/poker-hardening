@@ -1,0 +1,61 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type Anthropic from "@anthropic-ai/sdk";
+import { extractFacts } from "./extract/extract-facts.ts";
+import { loadCodebase } from "./extract/load-codebase.ts";
+import { collectEvidence } from "./judge/evidence.ts";
+import { type Judgment, requestJudgment } from "./judge/request-judgment.ts";
+import { findCandidates } from "./query/find-candidates.ts";
+import { type JudgedCandidate, sarifReport } from "./report/sarif-report.ts";
+
+type Outcome = Judgment["outcome"];
+
+interface ScanResult {
+  folder: string;
+  reportPath: string;
+  judged: JudgedCandidate[];
+  counts: Record<Outcome, number>;
+}
+
+/** Creating the folder fails if it exists, so a scan can never overwrite another. */
+function createScanFolder(runsFolder: string): string {
+  const timestamp = new Date().toISOString().replaceAll(":", "-");
+  const folder = join(runsFolder, timestamp);
+  mkdirSync(runsFolder, { recursive: true });
+  mkdirSync(folder);
+  return folder;
+}
+
+function countOutcomes(judged: JudgedCandidate[]): Record<Outcome, number> {
+  const counts = { finding: 0, cleared: 0, unjudged: 0 };
+  for (const { judgment } of judged) {
+    counts[judgment.outcome] += 1;
+  }
+  return counts;
+}
+
+export async function scan(
+  directory: string,
+  client: Anthropic,
+  runsFolder: string,
+): Promise<ScanResult> {
+  const codebase = loadCodebase(directory);
+  const folder = createScanFolder(runsFolder);
+  const factsFolder = join(folder, "facts");
+
+  extractFacts(codebase, directory, factsFolder);
+  const candidates = findCandidates(factsFolder, join(folder, "query"));
+  const judged = await Promise.all(
+    candidates.map(async (candidate) => {
+      const evidence = collectEvidence(candidate, codebase, directory);
+      return { evidence, judgment: await requestJudgment(evidence, client) };
+    }),
+  );
+
+  const reportPath = join(folder, "report.sarif");
+  writeFileSync(
+    reportPath,
+    `${JSON.stringify(sarifReport(judged), null, 2)}\n`,
+  );
+  return { folder, reportPath, judged, counts: countOutcomes(judged) };
+}
