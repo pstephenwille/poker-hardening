@@ -7,7 +7,7 @@ Each task is one GitHub issue and one pull request, and the pull request ticks o
 ## 1. Project setup
 
 - [x] 1.1 Require every pull request to link an issue, with a `ticket` check that fails otherwise and a ruleset that blocks direct pushes to `main`; verify that the check fails on a pull request with no issue and passes once one is linked
-- [ ] 1.2 Set up the pnpm workspace with Node 24, TypeScript, Biome and Vitest, using `backend-poker-timer`'s settings, ignore `runs/` in git, and add a required `check` job that runs on every pull request with Soufflé installed; verify `pnpm check`, `pnpm typecheck` and `pnpm test` succeed locally and in the job
+- [x] 1.2 Set up the pnpm workspace with Node 24, TypeScript, Biome and Vitest, using `backend-poker-timer`'s settings, ignore `runs/` in git, and add a required `check` job that runs on every pull request with Soufflé installed; verify `pnpm check`, `pnpm typecheck` and `pnpm test` succeed locally and in the job
 - [ ] 1.3 Install Soufflé 2.5 from its Ubuntu 24.04 package and write the steps in `README.md`; verify `souffle --version` prints 2.5 (needs the user's password for `sudo`)
 
 ## 2. Practice app with planted vulnerabilities
