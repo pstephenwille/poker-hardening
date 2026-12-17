@@ -28,7 +28,7 @@ Each task is one GitHub issue and one pull request, and the pull request ticks o
 
 ## 4. Query for candidates
 
-- [ ] 4.1 Run Soufflé from TypeScript, and stop with installation instructions when it is missing or with its own message when a rule fails; verify with tests for a successful run and both errors
+- [x] 4.1 Run Soufflé from TypeScript, and stop with installation instructions when it is missing or with its own message when a rule fails; verify with tests for a successful run and both errors
 - [ ] 4.2 Write the open redirect rule with its candidates and path steps; verify with small hand-written facts that cover a direct path, a path of several steps, a loop and no path
 - [ ] 4.3 Turn the results into candidates with an ordered path; verify that scanning the practice app gives exactly the four candidates in `planted.json`, and that the cross-file one includes the steps inside the check
 
