@@ -6,6 +6,7 @@ import {
   type Judgment,
   type Severity,
 } from "../judge/request-judgment.ts";
+import { createFingerprinter } from "./fingerprints.ts";
 
 export interface JudgedCandidate {
   evidence: Evidence;
@@ -69,7 +70,10 @@ function describeJudgment(
   }
 }
 
-function resultFor({ evidence, judgment }: JudgedCandidate): Result {
+function resultFor(
+  { evidence, judgment }: JudgedCandidate,
+  fingerprint: string,
+): Result {
   const steps = evidence.steps.map(({ place, text }) => ({
     location: { ...locationOf(place), message: { text } },
   }));
@@ -77,11 +81,13 @@ function resultFor({ evidence, judgment }: JudgedCandidate): Result {
     ruleId: evidence.candidate.kind,
     ...describeJudgment(judgment),
     locations: [locationOf(evidence.candidate.sink)],
+    partialFingerprints: { "codeOnPath/v1": fingerprint },
     codeFlows: [{ threadFlows: [{ locations: steps }] }],
   };
 }
 
 export function sarifReport(judged: JudgedCandidate[]): Log {
+  const fingerprintOf = createFingerprinter();
   return {
     $schema: SARIF_SCHEMA,
     version: "2.1.0",
@@ -92,7 +98,9 @@ export function sarifReport(judged: JudgedCandidate[]): Log {
         },
         columnKind: "utf16CodeUnits",
         properties: { judgeModel: JUDGE_MODEL },
-        results: judged.map(resultFor),
+        results: judged.map((candidate) =>
+          resultFor(candidate, fingerprintOf(candidate.evidence)),
+        ),
       },
     ],
   };

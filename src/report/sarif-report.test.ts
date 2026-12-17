@@ -107,3 +107,14 @@ describe("Each result shows where the problem is", () => {
     ]);
   });
 });
+
+describe("Each result carries a fingerprint", () => {
+  test("two results for identical code have different ones", () => {
+    const fingerprints = resultsFor(cleared, cleared)?.map(
+      (result) => result.partialFingerprints?.["codeOnPath/v1"],
+    );
+
+    expect(new Set(fingerprints).size).toBe(2);
+    expect(fingerprints).not.toContain(undefined);
+  });
+});
