@@ -1,0 +1,47 @@
+import { expect, test } from "vitest";
+import {
+  practiceAppCandidates,
+  routeOf,
+  routesAnswered,
+} from "../testing/practice-app.ts";
+import { temporaryFolder } from "../testing/temporary-folder.ts";
+import { findCandidates } from "./find-candidates.ts";
+
+test("the practice app has exactly the planted candidates", () => {
+  const routes = practiceAppCandidates().map(routeOf);
+
+  expect(routes.sort()).toEqual(routesAnswered("finding", "cleared").sort());
+});
+
+test("a path runs from the source to the sink through a check in another file", () => {
+  const candidate = practiceAppCandidates().find(
+    (found) => routeOf(found) === "/account",
+  );
+
+  expect(candidate?.path[0]).toEqual(candidate?.source);
+  expect(candidate?.path.at(-1)).toEqual(candidate?.sink);
+  expect(candidate?.path.map((place) => place.file)).toContain(
+    "src/same-app-path.ts",
+  );
+});
+
+test("the path shown is the shortest one", () => {
+  const place = (name: string, line: number) =>
+    `${name}\tmain.ts\t${line}\t1\t${line}\t2\n`;
+  const folder = temporaryFolder({
+    "node.facts": ["input", "detour", "more", "destination"]
+      .map((name, index) => place(name, index + 1))
+      .join(""),
+    "flow.facts":
+      "input\tdetour\ndetour\tmore\nmore\tdestination\ninput\tdestination\n",
+    "source.facts": "input\n",
+    "sink.facts": "destination\topen-redirect\n",
+  });
+
+  const [candidate] = findCandidates(folder, folder);
+
+  expect(candidate?.path.map((step) => step.id)).toEqual([
+    "input",
+    "destination",
+  ]);
+});
