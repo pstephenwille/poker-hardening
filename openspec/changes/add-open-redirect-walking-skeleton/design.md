@@ -37,21 +37,23 @@ A short trial on 2026-12-17 checked the parts that carried the most risk:
 
 ### Facts describe value flow between places in the code
 
-A place is an expression, identified by `file:line:column`. Four relations are enough for this slice, as tab-separated files:
+A place is an expression or a declared name, identified by its file and its start and end positions. The start alone isn't enough: in `c.req.query("next") ?? HOME`, three expressions start at the same character. Four relations are enough for this slice, as tab-separated files:
 
 | Relation | Columns |
 |---|---|
-| `node` | place, file, line, column |
+| `node` | place, file, start line, start column, end line, end column |
 | `flow` | from, to |
 | `source` | place |
 | `sink` | place, kind |
 
 The extractor writes a `flow` fact when a value moves:
 
-- from a variable's initial value to its uses;
+- from an initial or assigned value to the variable, including destructuring and loops, and from the variable to its uses;
 - from an argument to the parameter, and from a returned expression to the call, for functions in the codebase;
 - from an argument to the result, for functions outside it, because their code isn't analyzed;
-- through `??`, `||`, `? :`, `+`, template strings, `await`, property access and parentheses.
+- through `??`, `||`, `? :`, `+`, template strings, `await`, property access, object and array literals, type assertions and parentheses.
+
+Three ways for values to move are not recorded yet: through an object's property when it is set by assignment (`box.value = input`), through a callback given to outside code (`items.map((item) => ...)`), and through anything outside the program, such as a cookie.
 
 It ignores conditions such as `if (!path.startsWith("/"))`, so a checked value still flows. That is what keeps possible sanitizers on the path for Claude to judge.
 
