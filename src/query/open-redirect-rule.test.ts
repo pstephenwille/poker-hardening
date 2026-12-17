@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { temporaryFolder } from "../testing/temporary-folder.ts";
 import { readRows } from "./read-rows.ts";
 import { runSouffle } from "./run-souffle.ts";
@@ -32,69 +32,73 @@ function query({ flow, source, sink }: Facts) {
 
 const REDIRECT = "open-redirect";
 
-test("finds a source that is itself the sink", () => {
-  const { candidates, steps } = query({
-    source: [["input"]],
-    sink: [["input", REDIRECT]],
+describe("A path from a source to a redirect is a candidate", () => {
+  test("finds a source that is itself the sink", () => {
+    const { candidates, steps } = query({
+      source: [["input"]],
+      sink: [["input", REDIRECT]],
+    });
+
+    expect(candidates).toEqual([["input", "input"]]);
+    expect(steps).toEqual([]);
   });
 
-  expect(candidates).toEqual([["input", "input"]]);
-  expect(steps).toEqual([]);
+  test("finds a path of several steps and lists only the steps on it", () => {
+    const { candidates, steps } = query({
+      source: [["input"]],
+      flow: [
+        ["input", "variable"],
+        ["variable", "destination"],
+        ["variable", "log message"],
+        ["constant", "destination"],
+      ],
+      sink: [["destination", REDIRECT]],
+    });
+
+    expect(candidates).toEqual([["input", "destination"]]);
+    expect(steps).toEqual([
+      ["input", "destination", "input", "variable"],
+      ["input", "destination", "variable", "destination"],
+    ]);
+  });
+
+  test("finishes when values flow in a loop", () => {
+    const { candidates } = query({
+      source: [["input"]],
+      flow: [
+        ["input", "a"],
+        ["a", "b"],
+        ["b", "a"],
+        ["b", "destination"],
+      ],
+      sink: [["destination", REDIRECT]],
+    });
+
+    expect(candidates).toEqual([["input", "destination"]]);
+  });
 });
 
-test("finds a path of several steps and lists only the steps on it", () => {
-  const { candidates, steps } = query({
-    source: [["input"]],
-    flow: [
-      ["input", "variable"],
-      ["variable", "destination"],
-      ["variable", "log message"],
-      ["constant", "destination"],
-    ],
-    sink: [["destination", REDIRECT]],
+describe("Anything else is not a candidate", () => {
+  test("finds nothing when no path joins a source to a sink", () => {
+    const { candidates } = query({
+      source: [["input"]],
+      flow: [
+        ["input", "log message"],
+        ["destination", "input"],
+      ],
+      sink: [["destination", REDIRECT]],
+    });
+
+    expect(candidates).toEqual([]);
   });
 
-  expect(candidates).toEqual([["input", "destination"]]);
-  expect(steps).toEqual([
-    ["input", "destination", "input", "variable"],
-    ["input", "destination", "variable", "destination"],
-  ]);
-});
+  test("ignores sinks of another kind", () => {
+    const { candidates } = query({
+      source: [["input"]],
+      flow: [["input", "page"]],
+      sink: [["page", "another-kind"]],
+    });
 
-test("finishes when values flow in a loop", () => {
-  const { candidates } = query({
-    source: [["input"]],
-    flow: [
-      ["input", "a"],
-      ["a", "b"],
-      ["b", "a"],
-      ["b", "destination"],
-    ],
-    sink: [["destination", REDIRECT]],
+    expect(candidates).toEqual([]);
   });
-
-  expect(candidates).toEqual([["input", "destination"]]);
-});
-
-test("finds nothing when no path joins a source to a sink", () => {
-  const { candidates } = query({
-    source: [["input"]],
-    flow: [
-      ["input", "log message"],
-      ["destination", "input"],
-    ],
-    sink: [["destination", REDIRECT]],
-  });
-
-  expect(candidates).toEqual([]);
-});
-
-test("ignores sinks of another kind", () => {
-  const { candidates } = query({
-    source: [["input"]],
-    flow: [["input", "page"]],
-    sink: [["page", "another-kind"]],
-  });
-
-  expect(candidates).toEqual([]);
 });
