@@ -3,9 +3,17 @@ import { app } from "./app.ts";
 
 const OTHER_SITE = "//evil.example";
 
-async function redirectDestination(path: string) {
-  const response = await app.request(path);
+async function redirectDestination(path: string, cookie = "") {
+  const response = await app.request(path, { headers: { cookie } });
   return response.headers.get("location");
+}
+
+async function cookiesSetBy(path: string) {
+  const response = await app.request(path);
+  return response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ");
 }
 
 describe("The routes with a planted vulnerability can send the visitor to another site", () => {
@@ -29,6 +37,12 @@ describe("The routes with a planted vulnerability can send the visitor to anothe
     expect(await redirectDestination(`/invite?next=/..${OTHER_SITE}`)).toBe(
       OTHER_SITE,
     );
+  });
+
+  test("/resume goes wherever /remember was told to", async () => {
+    const cookies = await cookiesSetBy(`/remember?next=${OTHER_SITE}`);
+
+    expect(await redirectDestination("/resume", cookies)).toBe(OTHER_SITE);
   });
 });
 
@@ -65,5 +79,11 @@ describe("The safe routes keep the visitor in the app", () => {
     expect(await redirectDestination(`/forward-mail?to=${OTHER_SITE}`)).toBe(
       null,
     );
+  });
+
+  test("/start ignores what /remember was told", async () => {
+    const cookies = await cookiesSetBy(`/remember?next=${OTHER_SITE}`);
+
+    expect(await redirectDestination("/start", cookies)).toBe("/lobby");
   });
 });

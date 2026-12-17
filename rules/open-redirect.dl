@@ -3,18 +3,26 @@
 .decl flow(from: symbol, to: symbol)
 .decl source(place: symbol)
 .decl sink(place: symbol, kind: symbol)
-.input flow, source, sink
+.decl cookieWrite(name: symbol, place: symbol)
+.decl cookieRead(name: symbol, place: symbol)
+.input flow, source, sink, cookieWrite, cookieRead
+
+.decl movesTo(from: symbol, to: symbol)
+movesTo(from, to) :- flow(from, to).
+movesTo(written, read) :- cookieWrite(name, written), cookieRead(name, read).
+movesTo(written, read) :- cookieWrite("*", written), cookieRead(_, read).
+movesTo(written, read) :- cookieWrite(_, written), cookieRead("*", read).
 
 .decl redirect(place: symbol)
 redirect(place) :- sink(place, "open-redirect").
 
 .decl reachedFrom(source: symbol, place: symbol)
 reachedFrom(source, source) :- source(source).
-reachedFrom(source, next) :- reachedFrom(source, place), flow(place, next).
+reachedFrom(source, next) :- reachedFrom(source, place), movesTo(place, next).
 
 .decl leadsTo(place: symbol, sink: symbol)
 leadsTo(sink, sink) :- redirect(sink).
-leadsTo(place, sink) :- flow(place, next), leadsTo(next, sink).
+leadsTo(place, sink) :- movesTo(place, next), leadsTo(next, sink).
 
 .decl candidate(source: symbol, sink: symbol)
 .output candidate
@@ -25,5 +33,5 @@ candidate(source, sink) :- reachedFrom(source, sink), redirect(sink).
 candidateStep(source, sink, from, to) :-
     candidate(source, sink),
     reachedFrom(source, from),
-    flow(from, to),
+    movesTo(from, to),
     leadsTo(to, sink).

@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Node, Project } from "ts-morph";
+import { findCookieReads, findCookieWrites } from "./cookies.ts";
 import { findFlowsBetweenFunctions } from "./flow-between-functions.ts";
 import { findFlowsWithinFunctions } from "./flow-within-functions.ts";
 import { placeOf } from "./place.ts";
@@ -27,11 +28,15 @@ export function extractFacts(
   ]);
   const sources = files.flatMap(findSources);
   const sinks = files.flatMap(findSinks);
+  const cookieWrites = files.flatMap(findCookieWrites);
+  const cookieReads = files.flatMap(findCookieReads);
 
   const places = [
     ...flows.flatMap((flow) => [flow.from, flow.to]),
     ...sources,
     ...sinks.map((sink) => sink.node),
+    ...cookieWrites.map((write) => write.node),
+    ...cookieReads.map((read) => read.node),
   ].map((node) => placeOf(node, root));
   const placeId = (node: Node) => placeOf(node, root).id;
 
@@ -62,5 +67,15 @@ export function extractFacts(
     folder,
     "sink",
     sinks.map((sink) => [placeId(sink.node), sink.kind]),
+  );
+  writeRelation(
+    folder,
+    "cookieWrite",
+    cookieWrites.map((write) => [write.name, placeId(write.node)]),
+  );
+  writeRelation(
+    folder,
+    "cookieRead",
+    cookieReads.map((read) => [read.name, placeId(read.node)]),
   );
 }
