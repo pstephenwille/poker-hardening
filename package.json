@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "scan": "node src/cli.ts",
-    "verify:planted": "node src/verify-planted.ts"
+    "verify:planted": "node src/verify-planted.ts",
+    "approve-sanitizer": "node src/approve-sanitizer-cli.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

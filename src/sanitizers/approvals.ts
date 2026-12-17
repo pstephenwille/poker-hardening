@@ -5,6 +5,8 @@ import * as zod from "zod";
 import type { RecognizedSanitizer } from "../extract/recognized-sanitizers.ts";
 import { codeFingerprintOf, findFunctionNamed } from "./named-function.ts";
 
+export const APPROVALS_FILE = "recognized-sanitizers.json";
+
 const ApprovalEntry = zod.strictObject({
   codebase: zod.string(),
   file: zod.string(),
