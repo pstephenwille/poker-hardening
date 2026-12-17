@@ -42,7 +42,13 @@ It takes about 30 seconds, and fails if any answer is wrong.
 
 ## Development
 
-Needs Node 24 and pnpm.
+Needs Node 24, pnpm and [Soufflé](https://souffle-lang.github.io) 2.5, the program that runs the rules. On Ubuntu:
+
+```sh
+scripts/install-souffle.sh
+```
+
+It downloads Soufflé's package for Ubuntu 24.04, checks it against a pinned checksum and installs it with `apt`, which asks for your password. There is no package for Ubuntu 26.04, but this one works there.
 
 ```sh
 pnpm install
