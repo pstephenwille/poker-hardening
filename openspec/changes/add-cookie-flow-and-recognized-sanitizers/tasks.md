@@ -18,4 +18,4 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 ## 3. Scan the real backend
 
-- [ ] 3.1 Scan the backend from before its open redirect was fixed, and the fixed version; verify that the first gives a finding for the sign-in redirect and the second clears it, and document both commands and the approval steps in `README.md`
+- [x] 3.1 Scan the backend from before its open redirect was fixed, and the fixed version; verify that the first gives a finding for the sign-in redirect and the second clears it, and document both commands and the approval steps in `README.md`
