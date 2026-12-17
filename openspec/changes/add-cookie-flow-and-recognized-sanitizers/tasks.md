@@ -6,7 +6,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 - [x] 1.1 Plant a redirect to a cookie's value in the practice app, with a safe look-alike that uses a different cookie; verify with request tests that only the first leaves the app, and record both in `planted.json`
 - [x] 1.2 Record cookie writes and reads, and connect them by name in the rule; verify that the practice app gives exactly the planted candidates, and with tests for constant, unknown and different names and for signed cookies
-- [ ] 1.3 Follow calls to functions handed out as an object's properties; verify with tests for `{ same }`, `{ same: function }` and an object returned by a function
+- [x] 1.3 Follow calls to functions handed out as an object's properties; verify with tests for `{ same }`, `{ same: function }` and an object returned by a function
 - [ ] 1.4 Tell the judge that calls without code were assumed to pass their input on; verify with a prompt test and that `pnpm verify:planted` gets every route right
 
 ## 2. Recognize sanitizers

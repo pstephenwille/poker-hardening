@@ -25,21 +25,44 @@ function isFunctionWithCode(node: Node | undefined): node is FunctionWithCode {
   );
 }
 
+function declarationsOf(name: Node): Node[] {
+  const symbol = name.getSymbol();
+  return (symbol?.getAliasedSymbol() ?? symbol)?.getDeclarations() ?? [];
+}
+
+/** A function can reach its caller through variables and object properties. */
+function functionsBehind(declaration: Node): FunctionWithCode[] {
+  if (isFunctionWithCode(declaration)) {
+    return [declaration];
+  }
+  if (Node.isShorthandPropertyAssignment(declaration)) {
+    return (
+      declaration
+        .getValueSymbol()
+        ?.getDeclarations()
+        .flatMap(functionsBehind) ?? []
+    );
+  }
+  if (
+    Node.isVariableDeclaration(declaration) ||
+    Node.isPropertyAssignment(declaration)
+  ) {
+    const value = declaration.getInitializer();
+    if (Node.isIdentifier(value)) {
+      return declarationsOf(value).flatMap(functionsBehind);
+    }
+    return isFunctionWithCode(value) ? [value] : [];
+  }
+  return [];
+}
+
 function calledFunctions(call: CallExpression): FunctionWithCode[] {
   const callee = call.getExpression();
   const name = Node.isPropertyAccessExpression(callee)
     ? callee.getNameNode()
     : callee;
-  const symbol = name.getSymbol();
-  const declarations =
-    (symbol?.getAliasedSymbol() ?? symbol)?.getDeclarations() ?? [];
-  return declarations
-    .map((declaration) =>
-      Node.isVariableDeclaration(declaration)
-        ? declaration.getInitializer()
-        : declaration,
-    )
-    .filter(isFunctionWithCode)
+  return declarationsOf(name)
+    .flatMap(functionsBehind)
     .filter((declaration) => !declaration.getSourceFile().isInNodeModules());
 }
 
