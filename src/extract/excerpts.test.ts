@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
-import {
-  PRACTICE_APP,
-  practiceAppCandidates,
-  routeOf,
-} from "../testing/practice-app.ts";
+import { PRACTICE_APP, routeOf } from "../planted/right-answers.ts";
+import { practiceAppCandidates } from "../testing/practice-app.ts";
 import { excerptsAlong } from "./excerpts.ts";
 import { loadCodebase } from "./load-codebase.ts";
 import { placeOf } from "./place.ts";
