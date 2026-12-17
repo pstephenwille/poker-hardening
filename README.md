@@ -16,19 +16,20 @@ This prints how many candidates ended up in each group:
 - **Cleared:** Claude judged them to be harmless.
 - **Unjudged:** there is no verdict. Check these yourself, because they may not be safe.
 
-**"Findings: 0" doesn't mean that an app is safe.** The scanner only looks for open redirects, and it can't yet follow a value through a cookie, so it misses the backend's sign-in redirect.
+**"Findings: 0" doesn't mean that an app is safe.** The scanner only looks for open redirects that start from the query string.
 
 Each scan keeps its evidence in its own folder under `runs/`:
 
-| File                      | What it holds                                                                      |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| `facts/node.facts`        | Every place in the code that a value passes through: its name, file, start and end |
-| `facts/flow.facts`        | Every step a value takes from one place to another                                 |
-| `facts/source.facts`      | Where a visitor's input enters                                                     |
-| `facts/sink.facts`        | Where a redirect gets its destination                                              |
-| `query/candidate.csv`     | Each path's start and end                                                          |
-| `query/candidateStep.csv` | The steps along each path                                                          |
-| `report.sarif`            | The results, with Claude's reasoning and the path for each one                     |
+| File                                                | What it holds                                                                                            |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `facts/node.facts`                                  | Every place in the code that a value passes through: its name, file, start and end                       |
+| `facts/flow.facts`                                  | Every step a value takes from one place to another                                                       |
+| `facts/source.facts`                                | Where a visitor's input enters                                                                           |
+| `facts/sink.facts`                                  | Where a redirect gets its destination                                                                    |
+| `facts/cookieWrite.facts`, `facts/cookieRead.facts` | Each cookie's name, and where it is written and read. `*` means the name is only known when the app runs |
+| `query/candidate.csv`                               | Each path's start and end                                                                                |
+| `query/candidateStep.csv`                           | The steps along each path                                                                                |
+| `report.sarif`                                      | The results, with Claude's reasoning and the path for each one                                           |
 
 The `.facts` and `.csv` files are tab-separated text. A place such as `src/app.ts:12:18-12:37` means line 12, columns 18 to 37. SARIF is a standard format for analyzer results that many editors and security tools can open.
 

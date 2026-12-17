@@ -12,7 +12,7 @@ import {
 import { sarifProblems } from "./testing/sarif-problems.ts";
 import { temporaryFolder } from "./testing/temporary-folder.ts";
 
-const PLANTED_CANDIDATES = 4;
+const PLANTED_CANDIDATES = 5;
 
 function filesIn(folder: string): Map<string, string> {
   const files = readdirSync(folder, { recursive: true, withFileTypes: true })

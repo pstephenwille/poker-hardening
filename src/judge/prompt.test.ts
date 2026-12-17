@@ -10,10 +10,10 @@ describe("What Claude is shown about a candidate", () => {
 
     expect(question).toContain(
       [
-        '1. src/app.ts:12 `c.req.query("next")`',
-        '2. src/app.ts:12 `c.req.query("next") ?? HOME`',
-        "3. src/app.ts:12 `next`",
-        "4. src/app.ts:13 `next`",
+        '1. src/app.ts:15 `c.req.query("next")`',
+        '2. src/app.ts:15 `c.req.query("next") ?? HOME`',
+        "3. src/app.ts:15 `next`",
+        "4. src/app.ts:16 `next`",
       ].join("\n"),
     );
   });

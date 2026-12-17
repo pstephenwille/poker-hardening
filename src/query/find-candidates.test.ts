@@ -36,6 +36,8 @@ describe("A candidate that can be reached by several paths", () => {
         "input\tdetour\ndetour\tmore\nmore\tdestination\ninput\tdestination\n",
       "source.facts": "input\n",
       "sink.facts": "destination\topen-redirect\n",
+      "cookieWrite.facts": "",
+      "cookieRead.facts": "",
     });
 
     const [candidate] = findCandidates(folder, folder);

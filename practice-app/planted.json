@@ -28,5 +28,20 @@
     "route": "/forward-mail",
     "answer": "no candidate",
     "why": "Its redirect method has nothing to do with HTTP."
+  },
+  {
+    "route": "/remember",
+    "answer": "no candidate",
+    "why": "Saves the visitor's input in a cookie but doesn't redirect."
+  },
+  {
+    "route": "/resume",
+    "answer": "finding",
+    "why": "Redirects to the cookie that /remember fills with the visitor's input."
+  },
+  {
+    "route": "/start",
+    "answer": "no candidate",
+    "why": "Redirects to a cookie that only ever holds a fixed path."
   }
 ]

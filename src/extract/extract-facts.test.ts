@@ -19,13 +19,13 @@ describe("The facts written for the practice app", () => {
   test("places are named by file, start and end", () => {
     const facts = readFacts();
 
-    expect(facts("source")).toContainEqual(["src/app.ts:12:18-12:37"]);
+    expect(facts("source")).toContainEqual(["src/app.ts:15:18-15:37"]);
     expect(facts("node")).toContainEqual([
-      "src/app.ts:12:18-12:37",
+      "src/app.ts:15:18-15:37",
       "src/app.ts",
-      "12",
+      "15",
       "18",
-      "12",
+      "15",
       "37",
     ]);
   });
@@ -33,8 +33,8 @@ describe("The facts written for the practice app", () => {
   test("there is one source per query value and one sink per Hono redirect", () => {
     const facts = readFacts();
 
-    expect(facts("source")).toHaveLength(5);
-    expect(facts("sink")).toHaveLength(5);
+    expect(facts("source")).toHaveLength(6);
+    expect(facts("sink")).toHaveLength(7);
     expect(facts("sink").every(([, kind]) => kind === "open-redirect")).toBe(
       true,
     );
@@ -48,6 +48,8 @@ describe("The facts written for the practice app", () => {
       ...facts("flow").flat(),
       ...facts("source").map(([place]) => place),
       ...facts("sink").map(([place]) => place),
+      ...facts("cookieWrite").map(([, place]) => place),
+      ...facts("cookieRead").map(([, place]) => place),
     ];
 
     expect(mentioned.filter((place) => !nodes.has(place))).toEqual([]);
@@ -58,5 +60,13 @@ describe("The facts written for the practice app", () => {
     const rows = facts("flow").map((row) => row.join("\t"));
 
     expect(new Set(rows).size).toBe(rows.length);
+  });
+
+  test("each cookie is listed with the places that write and read it", () => {
+    const facts = readFacts();
+    const names = (relation: string) => facts(relation).map(([name]) => name);
+
+    expect(names("cookieWrite")).toEqual(["next", "landing"]);
+    expect(names("cookieRead")).toEqual(["next", "landing"]);
   });
 });

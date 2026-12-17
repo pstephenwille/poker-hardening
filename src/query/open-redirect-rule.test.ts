@@ -8,16 +8,20 @@ interface Facts {
   flow?: string[][];
   source?: string[][];
   sink?: string[][];
+  cookieWrite?: string[][];
+  cookieRead?: string[][];
 }
 
 const toRows = (rows: string[][] = []) =>
   rows.map((row) => `${row.join("\t")}\n`).join("");
 
-function query({ flow, source, sink }: Facts) {
+function query(facts: Facts) {
   const folder = temporaryFolder({
-    "flow.facts": toRows(flow),
-    "source.facts": toRows(source),
-    "sink.facts": toRows(sink),
+    "flow.facts": toRows(facts.flow),
+    "source.facts": toRows(facts.source),
+    "sink.facts": toRows(facts.sink),
+    "cookieWrite.facts": toRows(facts.cookieWrite),
+    "cookieRead.facts": toRows(facts.cookieRead),
   });
   runSouffle({
     rulePath: "rules/open-redirect.dl",
@@ -101,4 +105,46 @@ describe("Anything else is not a candidate", () => {
 
     expect(candidates).toEqual([]);
   });
+});
+
+describe("A value written to a cookie comes back wherever that cookie is read", () => {
+  const throughCookie = (writtenName: string, readName: string) =>
+    query({
+      source: [["input"]],
+      flow: [
+        ["input", "written value"],
+        ["read value", "destination"],
+      ],
+      cookieWrite: [[writtenName, "written value"]],
+      cookieRead: [[readName, "read value"]],
+      sink: [["destination", REDIRECT]],
+    });
+
+  test("the path goes through the cookie", () => {
+    const { candidates, steps } = throughCookie("next", "next");
+
+    expect(candidates).toEqual([["input", "destination"]]);
+    expect(steps).toContainEqual([
+      "input",
+      "destination",
+      "written value",
+      "read value",
+    ]);
+  });
+
+  test("another cookie does not continue the path", () => {
+    expect(throughCookie("next", "theme").candidates).toEqual([]);
+  });
+
+  test.each([
+    ["written", "*", "next"],
+    ["read", "next", "*"],
+  ])(
+    "if the %s name is unknown, it could be that cookie",
+    (_use, writtenName, readName) => {
+      expect(throughCookie(writtenName, readName).candidates).toEqual([
+        ["input", "destination"],
+      ]);
+    },
+  );
 });
