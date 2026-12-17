@@ -14,7 +14,7 @@ A short trial on 2026-12-17 checked the parts that carried the most risk:
 **Goals:**
 
 - Every stage writes something a person can open and understand.
-- Each stage can be tested without the others, and only one check needs the Claude API.
+- Each stage can be tested without the others, and only one check needs Claude.
 
 **Non-Goals:**
 
@@ -71,12 +71,16 @@ This is the idea; the real file also declares types. A second output, `candidate
 
 ### Claude returns a structured verdict
 
-- The official TypeScript SDK requests an answer in a fixed shape: reasoning, then a severity. A severity of `none` means the candidate is cleared, so an answer can't contradict itself.
-- The model is `claude-opus-5-5` with effort set to `high`. That model's default is `medium`, and a wrong "not vulnerable" costs more than extra thinking.
-- Claude gets the ordered path and the full text of every function on it.
-- `stop_reason` is checked before the answer is read. `refusal` and `max_tokens` make the candidate unjudged.
-- The SDK can retry a declined request on another model. It is left off, because slice 6 compares models by their verdicts and each verdict must come from a known model.
-- Tests run the real SDK against canned network responses, so they cost nothing.
+- The scanner runs Claude Code for each candidate, which uses the sign-in already on the machine. No API key is needed.
+- Claude Code is started with the scanner's own instructions and no tools, personal settings or connected services, so the judge sees only what it is given.
+- The answer has a fixed shape: reasoning, then a severity. A severity of `none` means the candidate is cleared, so an answer can't contradict itself.
+- The model is `claude-opus-5-5` with effort set to `high`, because a wrong "not vulnerable" costs more than extra thinking.
+- Claude gets the ordered path, the full text of every function on it, and the functions and constants that they use.
+- A declined, cut-off or malformed answer makes the candidate unjudged. So does an answer in which another model took part, because slice 6 compares models by their verdicts.
+- Candidates are judged one at a time, because each one starts its own Claude Code.
+- Tests use stand-ins for Claude Code, so they need no sign-in.
+
+Calling the Claude API directly was built first. It gives finer control, but it needs a separate account and key. Slice 9 will need a credential in GitHub Actions, either an API key or a token from `claude setup-token`.
 
 ### SARIF expresses all three outcomes
 
@@ -106,7 +110,7 @@ Each later slice that adds a kind of vulnerability adds its cases here.
 ### Two ways to check the practice app
 
 - `pnpm test` runs real extraction and real Soufflé with a stand-in judge, and checks that the candidates match `planted.json`.
-- `pnpm verify:planted` also uses real Claude and compares the verdicts. It is run by hand, because it costs about $0.25 a run and its result can vary.
+- `pnpm verify:planted` also uses real Claude and compares the verdicts. It is run by hand, because it uses the owner's Claude plan and its result can vary.
 
 ### Nothing merges without a ticket
 

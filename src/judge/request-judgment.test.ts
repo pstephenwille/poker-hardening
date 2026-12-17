@@ -1,19 +1,23 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, test } from "vitest";
-import { claudeThatAnswers } from "../testing/claude-stand-in.ts";
+import {
+  claudeThatAnswers,
+  DECLINED,
+  JUDGED_A_FINDING,
+  NOT_SIGNED_IN,
+} from "../testing/claude-stand-in.ts";
 import { exampleEvidence } from "../testing/example-evidence.ts";
+import type { ClaudeResponse } from "./ask-claude-code.ts";
 import { buildPrompt } from "./prompt.ts";
 import { requestJudgment } from "./request-judgment.ts";
 
 const evidence = exampleEvidence();
 
+const judgmentAfter = (response: ClaudeResponse) =>
+  requestJudgment(evidence, claudeThatAnswers(response).askClaude);
+
 describe("When Claude judges a candidate", () => {
   test("a severity means it is a vulnerability", async () => {
-    const { client } = claudeThatAnswers({
-      text: '{"reasoning":"Any site is accepted.","severity":"medium"}',
-    });
-
-    expect(await requestJudgment(evidence, client)).toEqual({
+    expect(await judgmentAfter(JUDGED_A_FINDING)).toEqual({
       outcome: "finding",
       severity: "medium",
       reasoning: "Any site is accepted.",
@@ -21,105 +25,91 @@ describe("When Claude judges a candidate", () => {
   });
 
   test('a severity of "none" means it is cleared', async () => {
-    const { client } = claudeThatAnswers({
-      text: '{"reasoning":"Only local paths are accepted.","severity":"none"}',
-    });
+    const answer = {
+      reasoning: "Only local paths are accepted.",
+      severity: "none",
+    };
 
-    expect(await requestJudgment(evidence, client)).toEqual({
+    expect(await judgmentAfter({ ...JUDGED_A_FINDING, answer })).toEqual({
       outcome: "cleared",
       reasoning: "Only local paths are accepted.",
     });
   });
 
-  test("it is asked about that candidate's path and code, with high effort", async () => {
-    const { client, requests } = claudeThatAnswers({
-      text: '{"reasoning":"","severity":"none"}',
-    });
+  test("it is asked about that candidate's path and code", async () => {
+    const { askClaude, prompts } = claudeThatAnswers(JUDGED_A_FINDING);
 
-    await requestJudgment(evidence, client);
+    await requestJudgment(evidence, askClaude);
 
-    const { instructions, question } = buildPrompt(evidence);
-    expect(requests).toMatchObject([
-      {
-        model: "claude-opus-5-5",
-        system: instructions,
-        messages: [{ content: question }],
-        output_config: { effort: "high" },
-      },
-    ]);
+    expect(prompts).toEqual([buildPrompt(evidence)]);
   });
 });
 
 describe("When Claude gives no usable answer, the candidate is unjudged", () => {
   test("because Claude declined it", async () => {
-    const { client } = claudeThatAnswers({
-      stop_reason: "refusal",
-      stop_details: { type: "refusal", category: "cyber" },
-    });
-
-    expect(await requestJudgment(evidence, client)).toEqual({
+    expect(await judgmentAfter(DECLINED)).toEqual({
       outcome: "unjudged",
-      reason: "Claude declined to judge it (category: cyber)",
+      reason: "Claude declined to judge it",
     });
   });
 
-  test("because Claude declined it without giving a category", async () => {
-    const { client } = claudeThatAnswers({ stop_reason: "refusal" });
-
-    expect(await requestJudgment(evidence, client)).toEqual({
+  test("because Claude declined it, even if that is reported as an error", async () => {
+    expect(await judgmentAfter({ ...DECLINED, isError: true })).toEqual({
       outcome: "unjudged",
-      reason: "Claude declined to judge it (category: not given)",
+      reason: "Claude declined to judge it",
     });
   });
 
   test("because the answer was cut off, even if it looks complete", async () => {
-    const { client } = claudeThatAnswers({
-      stop_reason: "max_tokens",
-      text: '{"reasoning":"Only local paths are accepted.","severity":"none"}',
-    });
+    const response = { ...JUDGED_A_FINDING, stopReason: "max_tokens" };
 
-    expect(await requestJudgment(evidence, client)).toEqual({
+    expect(await judgmentAfter(response)).toEqual({
       outcome: "unjudged",
-      reason: "Claude's answer stopped early (max_tokens)",
+      reason: "Claude's answer was cut off",
+    });
+  });
+
+  test("because Claude Code gave up on getting the right format", async () => {
+    const response = {
+      ...JUDGED_A_FINDING,
+      isError: true,
+      subtype: "error_max_structured_output_retries",
+      answer: undefined,
+    };
+
+    expect(await judgmentAfter(response)).toEqual({
+      outcome: "unjudged",
+      reason: "Claude's answer did not have the expected form",
     });
   });
 
   test.each([
-    ["is not JSON", "It looks fine to me."],
-    ["has an unknown severity", '{"reasoning":"","severity":"unsure"}'],
-    ["is empty", ""],
-  ])("because the answer %s", async (_problem, text) => {
-    const { client } = claudeThatAnswers({ text });
-
-    expect(await requestJudgment(evidence, client)).toEqual({
+    ["is missing", undefined],
+    ["has an unknown severity", { reasoning: "", severity: "unsure" }],
+  ])("because the answer %s", async (_problem, answer) => {
+    expect(await judgmentAfter({ ...JUDGED_A_FINDING, answer })).toEqual({
       outcome: "unjudged",
       reason: "Claude's answer did not have the expected form",
+    });
+  });
+
+  test("because a different model answered", async () => {
+    const response = {
+      ...JUDGED_A_FINDING,
+      models: ["claude-opus-5-5", "claude-opus-4-8"],
+    };
+
+    expect(await judgmentAfter(response)).toEqual({
+      outcome: "unjudged",
+      reason: "Another model took part: claude-opus-5-5, claude-opus-4-8",
     });
   });
 });
 
 describe("When Claude cannot be reached, the scan stops", () => {
-  const HOW_TO_PROVIDE_CREDENTIALS = /Set ANTHROPIC_API_KEY/;
-
-  test("saying how to provide credentials when they are rejected", async () => {
-    const { client } = claudeThatAnswers({ status: 401 });
-
-    await expect(requestJudgment(evidence, client)).rejects.toThrow(
-      HOW_TO_PROVIDE_CREDENTIALS,
+  test("with Claude Code's own message, such as a missing sign-in", async () => {
+    await expect(judgmentAfter(NOT_SIGNED_IN)).rejects.toThrow(
+      "Claude Code could not judge a candidate: Not logged in",
     );
-  });
-
-  test("saying how to provide credentials when there are none", async () => {
-    const client = new Anthropic({ apiKey: null, authToken: null });
-
-    await expect(requestJudgment(evidence, client)).rejects.toThrow(
-      HOW_TO_PROVIDE_CREDENTIALS,
-    );
-  });
-
-  test("passing on the service's error when it is overloaded", async () => {
-    const { client } = claudeThatAnswers({ status: 529 });
-
-    await expect(requestJudgment(evidence, client)).rejects.toThrow("529");
   });
 });

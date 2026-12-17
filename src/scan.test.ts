@@ -2,12 +2,16 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { scan } from "./scan.ts";
-import { claudeThatAnswers } from "./testing/claude-stand-in.ts";
+import {
+  claudeThatAnswers,
+  DECLINED,
+  JUDGED_A_FINDING,
+  NOT_SIGNED_IN,
+} from "./testing/claude-stand-in.ts";
 import { PRACTICE_APP } from "./testing/practice-app.ts";
 import { sarifProblems } from "./testing/sarif-problems.ts";
 import { temporaryFolder } from "./testing/temporary-folder.ts";
 
-const FINDING = { text: '{"reasoning":"Any site.","severity":"medium"}' };
 const PLANTED_CANDIDATES = 4;
 
 function filesIn(folder: string): Map<string, string> {
@@ -20,9 +24,9 @@ function filesIn(folder: string): Map<string, string> {
 
 describe("Scanning the practice app", () => {
   test("counts each candidate by its judgment", async () => {
-    const { client } = claudeThatAnswers(FINDING);
+    const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
 
-    const result = await scan(PRACTICE_APP, client, temporaryFolder());
+    const result = await scan(PRACTICE_APP, askClaude, temporaryFolder());
 
     expect(result.counts).toEqual({
       finding: PLANTED_CANDIDATES,
@@ -32,11 +36,11 @@ describe("Scanning the practice app", () => {
   });
 
   test("keeps the facts, the query results and a valid report together", async () => {
-    const { client } = claudeThatAnswers(FINDING);
+    const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
 
     const { folder, reportPath } = await scan(
       PRACTICE_APP,
-      client,
+      askClaude,
       temporaryFolder(),
     );
 
@@ -51,21 +55,21 @@ describe("Scanning the practice app", () => {
   });
 
   test("leaves the app's files as they were", async () => {
-    const { client } = claudeThatAnswers(FINDING);
+    const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
     const before = filesIn(PRACTICE_APP);
 
-    await scan(PRACTICE_APP, client, temporaryFolder());
+    await scan(PRACTICE_APP, askClaude, temporaryFolder());
 
     expect(filesIn(PRACTICE_APP)).toEqual(before);
   });
 
   test("leaves an earlier scan's folder as it was", async () => {
-    const { client } = claudeThatAnswers(FINDING);
+    const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
     const runsFolder = temporaryFolder();
-    const earlier = await scan(PRACTICE_APP, client, runsFolder);
+    const earlier = await scan(PRACTICE_APP, askClaude, runsFolder);
     const earlierFiles = filesIn(earlier.folder);
 
-    const later = await scan(PRACTICE_APP, client, runsFolder);
+    const later = await scan(PRACTICE_APP, askClaude, runsFolder);
 
     expect(later.folder).not.toBe(earlier.folder);
     expect(filesIn(earlier.folder)).toEqual(earlierFiles);
@@ -74,9 +78,9 @@ describe("Scanning the practice app", () => {
 
 describe("When Claude declines one candidate", () => {
   test("the others are still judged", async () => {
-    const { client } = claudeThatAnswers(FINDING, { stop_reason: "refusal" });
+    const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING, DECLINED);
 
-    const result = await scan(PRACTICE_APP, client, temporaryFolder());
+    const result = await scan(PRACTICE_APP, askClaude, temporaryFolder());
 
     expect(result.counts).toEqual({
       finding: PLANTED_CANDIDATES - 1,
@@ -88,11 +92,11 @@ describe("When Claude declines one candidate", () => {
 
 describe("When Claude cannot be reached", () => {
   test("the scan fails and writes no report", async () => {
-    const { client } = claudeThatAnswers({ status: 401 });
+    const { askClaude } = claudeThatAnswers(NOT_SIGNED_IN);
     const runsFolder = temporaryFolder();
 
-    await expect(scan(PRACTICE_APP, client, runsFolder)).rejects.toThrow(
-      "ANTHROPIC_API_KEY",
+    await expect(scan(PRACTICE_APP, askClaude, runsFolder)).rejects.toThrow(
+      "Not logged in",
     );
 
     const [folder = ""] = readdirSync(runsFolder);
@@ -102,7 +106,7 @@ describe("When Claude cannot be reached", () => {
 
 describe("Scanning code with nothing to report", () => {
   test("writes a report with no results and never asks Claude", async () => {
-    const { client, requests } = claudeThatAnswers(FINDING);
+    const { askClaude, prompts } = claudeThatAnswers(JUDGED_A_FINDING);
     const codebase = temporaryFolder({
       "tsconfig.json": "{}",
       "main.ts": "export const greeting = 'hello';",
@@ -110,12 +114,12 @@ describe("Scanning code with nothing to report", () => {
 
     const { counts, reportPath } = await scan(
       codebase,
-      client,
+      askClaude,
       temporaryFolder(),
     );
 
     expect(counts).toEqual({ finding: 0, cleared: 0, unjudged: 0 });
-    expect(requests).toEqual([]);
+    expect(prompts).toEqual([]);
     expect(
       JSON.parse(readFileSync(reportPath, "utf8")).runs[0].results,
     ).toEqual([]);

@@ -1,11 +1,8 @@
 import type { Location, Log, Result } from "sarif";
 import type { Place } from "../extract/place.ts";
+import { JUDGE_MODEL } from "../judge/ask-claude-code.ts";
 import type { Evidence } from "../judge/evidence.ts";
-import {
-  JUDGE_MODEL,
-  type Judgment,
-  type Severity,
-} from "../judge/request-judgment.ts";
+import type { Judgment, Severity } from "../judge/request-judgment.ts";
 import { createFingerprinter } from "./fingerprints.ts";
 
 export interface JudgedCandidate {

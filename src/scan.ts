@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type Anthropic from "@anthropic-ai/sdk";
 import { extractFacts } from "./extract/extract-facts.ts";
 import { loadCodebase } from "./extract/load-codebase.ts";
+import type { AskClaude } from "./judge/ask-claude-code.ts";
 import { collectEvidence } from "./judge/evidence.ts";
 import { type Judgment, requestJudgment } from "./judge/request-judgment.ts";
 import { findCandidates } from "./query/find-candidates.ts";
@@ -34,9 +34,10 @@ function countOutcomes(judged: JudgedCandidate[]): Record<Outcome, number> {
   return counts;
 }
 
+/** Candidates are judged one at a time, because each one starts its own Claude Code. */
 export async function scan(
   directory: string,
-  client: Anthropic,
+  askClaude: AskClaude,
   runsFolder: string,
 ): Promise<ScanResult> {
   const codebase = loadCodebase(directory);
@@ -45,12 +46,12 @@ export async function scan(
 
   extractFacts(codebase, directory, factsFolder);
   const candidates = findCandidates(factsFolder, join(folder, "query"));
-  const judged = await Promise.all(
-    candidates.map(async (candidate) => {
-      const evidence = collectEvidence(candidate, codebase, directory);
-      return { evidence, judgment: await requestJudgment(evidence, client) };
-    }),
-  );
+  const judged: JudgedCandidate[] = [];
+  for (const candidate of candidates) {
+    const evidence = collectEvidence(candidate, codebase, directory);
+    const judgment = await requestJudgment(evidence, askClaude);
+    judged.push({ evidence, judgment });
+  }
 
   const reportPath = join(folder, "report.sarif");
   writeFileSync(
