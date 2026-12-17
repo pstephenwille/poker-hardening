@@ -20,6 +20,7 @@ const finding = (severity: Severity): Judgment => ({
 const cleared: Judgment = {
   outcome: "cleared",
   reasoning: "Only local paths are accepted.",
+  suggestedSanitizer: null,
 };
 const unjudged: Judgment = {
   outcome: "unjudged",
@@ -69,6 +70,17 @@ describe("Each judgment is reported in SARIF's own terms", () => {
         level: "none",
         message: { text: "Only local paths are accepted." },
       },
+    ]);
+  });
+
+  test("a cleared candidate carries Claude's suggestion, if there is one", () => {
+    const suggestedSanitizer = {
+      file: "src/local-path.ts",
+      functionName: "localPath",
+    };
+
+    expect(resultsFor({ ...cleared, suggestedSanitizer })).toMatchObject([
+      { properties: { suggestedSanitizer } },
     ]);
   });
 

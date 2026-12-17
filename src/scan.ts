@@ -11,7 +11,7 @@ import { type Approval, checkApprovals } from "./sanitizers/approvals.ts";
 
 type Outcome = Judgment["outcome"];
 
-interface ScanResult {
+export interface ScanResult {
   folder: string;
   reportPath: string;
   judged: JudgedCandidate[];

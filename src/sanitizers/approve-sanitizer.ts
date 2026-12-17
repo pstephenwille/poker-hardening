@@ -1,5 +1,4 @@
 import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { excerptsOf } from "../extract/excerpts.ts";
 import { loadCodebase } from "../extract/load-codebase.ts";
 import { type Approval, codebaseName, readApprovals } from "./approvals.ts";

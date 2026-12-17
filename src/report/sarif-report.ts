@@ -57,6 +57,9 @@ function describeJudgment(
         kind: "pass",
         level: "none",
         message: { text: judgment.reasoning },
+        ...(judgment.suggestedSanitizer && {
+          properties: { suggestedSanitizer: judgment.suggestedSanitizer },
+        }),
       };
     case "unjudged":
       return {

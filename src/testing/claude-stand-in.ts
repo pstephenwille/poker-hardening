@@ -6,7 +6,11 @@ export const JUDGED_A_FINDING: ClaudeResponse = {
   subtype: "success",
   stopReason: "tool_use",
   message: "",
-  answer: { reasoning: "Any site is accepted.", severity: "medium" },
+  answer: {
+    reasoning: "Any site is accepted.",
+    severity: "medium",
+    sanitizer: null,
+  },
   models: ["claude-opus-5-5"],
 };
 
