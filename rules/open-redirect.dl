@@ -1,0 +1,29 @@
+// A visitor's input decides where the browser is sent (CWE-601).
+
+.decl flow(from: symbol, to: symbol)
+.decl source(place: symbol)
+.decl sink(place: symbol, kind: symbol)
+.input flow, source, sink
+
+.decl redirect(place: symbol)
+redirect(place) :- sink(place, "open-redirect").
+
+.decl reachedFrom(source: symbol, place: symbol)
+reachedFrom(source, source) :- source(source).
+reachedFrom(source, next) :- reachedFrom(source, place), flow(place, next).
+
+.decl leadsTo(place: symbol, sink: symbol)
+leadsTo(sink, sink) :- redirect(sink).
+leadsTo(place, sink) :- flow(place, next), leadsTo(next, sink).
+
+.decl candidate(source: symbol, sink: symbol)
+.output candidate
+candidate(source, sink) :- reachedFrom(source, sink), redirect(sink).
+
+.decl candidateStep(source: symbol, sink: symbol, from: symbol, to: symbol)
+.output candidateStep
+candidateStep(source, sink, from, to) :-
+    candidate(source, sink),
+    reachedFrom(source, from),
+    flow(from, to),
+    leadsTo(to, sink).
