@@ -99,6 +99,43 @@ describe("Following a value through functions in the codebase", () => {
   });
 });
 
+describe("Following a value through a function handed out as an object's property", () => {
+  test.each([
+    [
+      "a property named after the function",
+      "const same = (value: any) => value; const tools = { same }; output(tools.same(input()));",
+    ],
+    [
+      "a property given the function",
+      "const same = (value: any) => value; const tools = { copy: same }; output(tools.copy(input()));",
+    ],
+    [
+      "a property that holds the function itself",
+      "const tools = { same: (value: any) => value }; output(tools.same(input()));",
+    ],
+    [
+      "an object returned by a function",
+      "function createTools() { function same(value: any) { return value; } return { same }; } const tools = createTools(); output(tools.same(input()));",
+    ],
+  ])("the value comes back from %s", (_label, code) => {
+    expect(reaches({ "main.ts": code })).toBe(true);
+  });
+
+  test("the function's own code decides, so a fixed result stops the value", () => {
+    const code =
+      'function createTools() { function fixed(value: any) { return "/"; } return { fixed }; } output(createTools().fixed(input()));';
+
+    expect(reaches({ "main.ts": code })).toBe(false);
+  });
+
+  test("the value reaches code inside the function", () => {
+    const code =
+      "const show = (value: any) => { output(value); }; const tools = { show }; tools.show(input());";
+
+    expect(reaches({ "main.ts": code })).toBe(true);
+  });
+});
+
 describe("Following a value through code outside the codebase, which is assumed to pass it on", () => {
   test.each([
     ["a function's argument", "output(outside(input()));"],
