@@ -33,7 +33,7 @@ All the facts extracted from one target at one commit, kept so they can be queri
 _Avoid_: Index, code database, snapshot
 
 **Recognized sanitizer**:
-A sanitizer a person has approved as adequate for a given kind of sink.
+A sanitizer a person has approved as adequate for a given kind of sink. The approval lasts only while its code stays the same.
 _Avoid_: Trusted function, allowlisted function
 
 **Candidate**:
