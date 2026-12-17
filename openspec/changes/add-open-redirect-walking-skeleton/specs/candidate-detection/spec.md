@@ -1,0 +1,45 @@
+# Spec Delta
+
+## Purpose
+
+Finds paths in a codebase along which untrusted input can reach a risky operation, so that each one can be judged.
+
+## ADDED Requirements
+
+### Requirement: Report open redirect candidates
+The system SHALL report a candidate for each path along which a value from an HTTP request's query string can reach the destination of a redirect response.
+
+#### Scenario: Input goes straight to a redirect
+- **WHEN** a route redirects to a query string value
+- **THEN** one open redirect candidate is reported, from where the value is read to the redirect
+
+#### Scenario: Redirect to a fixed address
+- **WHEN** a route redirects to an address written in the code
+- **THEN** no candidate is reported for that redirect
+
+#### Scenario: Unrelated method with the same name
+- **WHEN** code passes a query string value to a method named `redirect` that does not send an HTTP redirect
+- **THEN** no candidate is reported for that call
+
+### Requirement: Follow values across functions and files
+The system SHALL follow a value through variables, function arguments and function return values, including when the functions are in different files of the scanned codebase.
+
+#### Scenario: Value passes through a function in another file
+- **WHEN** a query string value is passed to a function in another file, and the function's result is used as a redirect destination
+- **THEN** one candidate is reported
+- **AND** its path includes the steps inside that function
+
+### Requirement: Keep paths that contain a possible sanitizer
+The system SHALL report a candidate even when a function on its path appears to check or clean the value, because whether that function is adequate is for the verdict to decide.
+
+#### Scenario: Value is checked before the redirect
+- **WHEN** a function checks a query string value and returns either that value or a fixed address, and the result is used as a redirect destination
+- **THEN** one candidate is reported
+
+### Requirement: Refuse a codebase that cannot be fully understood
+The system SHALL stop with an error that names the problem when the codebase's configuration is missing or an import cannot be resolved, because scanning anyway could miss candidates without warning.
+
+#### Scenario: Dependencies are not installed
+- **WHEN** a scan runs on a codebase whose dependencies are not installed
+- **THEN** the scan fails
+- **AND** the error names the unresolved import and the file it is in
