@@ -28,11 +28,13 @@ describe("When Claude judges a candidate", () => {
     const answer = {
       reasoning: "Only local paths are accepted.",
       severity: "none",
+      sanitizer: null,
     };
 
     expect(await judgmentAfter({ ...JUDGED_A_FINDING, answer })).toEqual({
       outcome: "cleared",
       reasoning: "Only local paths are accepted.",
+      suggestedSanitizer: null,
     });
   });
 
@@ -42,6 +44,38 @@ describe("When Claude judges a candidate", () => {
     await requestJudgment(evidence, askClaude);
 
     expect(prompts).toEqual([buildPrompt(evidence)]);
+  });
+});
+
+describe("When Claude clears a candidate, it can suggest the function that makes it safe", () => {
+  const suggestionAfter = async (sanitizer: object, severity = "none") => {
+    const answer = { reasoning: "", severity, sanitizer };
+    const judgment = await judgmentAfter({ ...JUDGED_A_FINDING, answer });
+    return judgment.outcome === "cleared"
+      ? judgment.suggestedSanitizer
+      : judgment.outcome;
+  };
+
+  test("the suggestion is kept when the function is in the code it was shown", async () => {
+    const leave = { file: "src/app.ts", functionName: "leave" };
+
+    expect(await suggestionAfter(leave)).toEqual(leave);
+  });
+
+  test.each([
+    ["the function", { file: "src/app.ts", functionName: "leav" }],
+    ["the file", { file: "src/other.ts", functionName: "leave" }],
+  ])(
+    "the suggestion is dropped when %s is not there, and the verdict stands",
+    async (_missing, sanitizer) => {
+      expect(await suggestionAfter(sanitizer)).toBeNull();
+    },
+  );
+
+  test("a suggestion about a vulnerability is ignored", async () => {
+    const leave = { file: "src/app.ts", functionName: "leave" };
+
+    expect(await suggestionAfter(leave, "high")).toBe("finding");
   });
 });
 
@@ -85,7 +119,10 @@ describe("When Claude gives no usable answer, the candidate is unjudged", () => 
 
   test.each([
     ["is missing", undefined],
-    ["has an unknown severity", { reasoning: "", severity: "unsure" }],
+    [
+      "has an unknown severity",
+      { reasoning: "", severity: "unsure", sanitizer: null },
+    ],
   ])("because the answer %s", async (_problem, answer) => {
     expect(await judgmentAfter({ ...JUDGED_A_FINDING, answer })).toEqual({
       outcome: "unjudged",

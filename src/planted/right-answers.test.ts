@@ -8,7 +8,11 @@ const finding: Judgment = {
   severity: "medium",
   reasoning: "",
 };
-const cleared: Judgment = { outcome: "cleared", reasoning: "" };
+const cleared: Judgment = {
+  outcome: "cleared",
+  reasoning: "",
+  suggestedSanitizer: null,
+};
 const unjudged: Judgment = { outcome: "unjudged", reason: "" };
 
 const judge = (route: string, judgment: Judgment) => ({

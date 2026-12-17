@@ -73,7 +73,7 @@ describe("Asking Claude Code a question", () => {
     const { flags } = received();
     const schema = JSON.parse(flags[flags.indexOf("--json-schema") + 1]);
     expect(schema.$schema).toBe("http://json-schema.org/draft-07/schema#");
-    expect(schema.required).toEqual(["reasoning", "severity"]);
+    expect(schema.required).toEqual(["reasoning", "severity", "sanitizer"]);
   });
 
   test("gives Claude no tools, no personal settings and no project to look at", async () => {

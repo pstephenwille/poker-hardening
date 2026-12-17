@@ -1,6 +1,7 @@
 import { askClaudeCode } from "./judge/ask-claude-code.ts";
 import { APPROVALS_FILE, readApprovals } from "./sanitizers/approvals.ts";
 import { scan } from "./scan.ts";
+import { scanSummary } from "./scan-summary.ts";
 
 const RUNS_FOLDER = "runs";
 
@@ -8,25 +9,13 @@ async function runScan(directory: string | undefined): Promise<void> {
   if (!directory) {
     throw new Error("Usage: pnpm scan <directory>");
   }
-  const { counts, reportPath, lapsedApprovals } = await scan(
+  const result = await scan(
     directory,
     askClaudeCode,
     RUNS_FOLDER,
     readApprovals(APPROVALS_FILE),
   );
-  for (const { functionName, file } of lapsedApprovals) {
-    console.log(
-      `The approval of ${functionName} in ${file} no longer applies, because its code changed or is gone.`,
-    );
-  }
-  console.log(
-    [
-      `Findings: ${counts.finding}`,
-      `Cleared: ${counts.cleared}`,
-      `Unjudged: ${counts.unjudged}`,
-      `Report: ${reportPath}`,
-    ].join("\n"),
-  );
+  console.log(scanSummary(result, directory));
 }
 
 try {
