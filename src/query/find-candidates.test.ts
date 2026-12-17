@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
-import {
-  practiceAppCandidates,
-  routeOf,
-  routesAnswered,
-} from "../testing/practice-app.ts";
+import { routeOf, routesAnswered } from "../planted/right-answers.ts";
+import { practiceAppCandidates } from "../testing/practice-app.ts";
 import { temporaryFolder } from "../testing/temporary-folder.ts";
 import { findCandidates } from "./find-candidates.ts";
 

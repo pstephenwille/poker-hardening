@@ -65,6 +65,17 @@ describe("Asking Claude Code a question", () => {
     expect(flagValue("--effort")).toBe("high");
   });
 
+  test("describes the answer in JSON Schema draft 7, the version Claude Code accepts", async () => {
+    const { command, received } = programThatPrints(JSON.stringify(RESPONSE));
+
+    await askClaudeCode(PROMPT, command);
+
+    const { flags } = received();
+    const schema = JSON.parse(flags[flags.indexOf("--json-schema") + 1]);
+    expect(schema.$schema).toBe("http://json-schema.org/draft-07/schema#");
+    expect(schema.required).toEqual(["reasoning", "severity"]);
+  });
+
   test("gives Claude no tools, no personal settings and no project to look at", async () => {
     const { command, received } = programThatPrints(JSON.stringify(RESPONSE));
 

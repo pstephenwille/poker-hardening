@@ -11,7 +11,8 @@
     "check": "biome ci .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "scan": "node src/cli.ts"
+    "scan": "node src/cli.ts",
+    "verify:planted": "node src/verify-planted.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

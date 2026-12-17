@@ -1,9 +1,7 @@
 import { describe, expect, test } from "vitest";
 import planted from "../../practice-app/planted.json" with { type: "json" };
-import {
-  practiceAppEvidence,
-  routesAnswered,
-} from "../testing/practice-app.ts";
+import { routesAnswered } from "../planted/right-answers.ts";
+import { practiceAppEvidence } from "../testing/practice-app.ts";
 import { buildPrompt } from "./prompt.ts";
 
 describe("What Claude is shown about a candidate", () => {

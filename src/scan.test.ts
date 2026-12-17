@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { PRACTICE_APP } from "./planted/right-answers.ts";
 import { scan } from "./scan.ts";
 import {
   claudeThatAnswers,
@@ -8,7 +9,6 @@ import {
   JUDGED_A_FINDING,
   NOT_SIGNED_IN,
 } from "./testing/claude-stand-in.ts";
-import { PRACTICE_APP } from "./testing/practice-app.ts";
 import { sarifProblems } from "./testing/sarif-problems.ts";
 import { temporaryFolder } from "./testing/temporary-folder.ts";
 
