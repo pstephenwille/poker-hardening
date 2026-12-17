@@ -1,9 +1,8 @@
 import { askClaudeCode } from "./judge/ask-claude-code.ts";
-import { readApprovals } from "./sanitizers/approvals.ts";
+import { APPROVALS_FILE, readApprovals } from "./sanitizers/approvals.ts";
 import { scan } from "./scan.ts";
 
 const RUNS_FOLDER = "runs";
-const APPROVALS_FILE = "recognized-sanitizers.json";
 
 async function runScan(directory: string | undefined): Promise<void> {
   if (!directory) {

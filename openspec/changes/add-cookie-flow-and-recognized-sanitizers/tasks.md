@@ -13,7 +13,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 - [x] 2.1 Leave out paths through the result of a recognized sanitizer; verify with rule tests for a sanitized path and for one that also has a direct path
 - [x] 2.2 Read `recognized-sanitizers.json` and ignore an approval whose code has changed or is gone, saying so in the scan's output; verify with tests for an unchanged function, an edited one, an edited helper and a removed one
-- [ ] 2.3 Add `pnpm approve-sanitizer`, which shows the code and asks for confirmation; verify with tests for yes, no, no terminal and an unknown function
+- [x] 2.3 Add `pnpm approve-sanitizer`, which shows the code and asks for confirmation; verify with tests for yes, no, no terminal and an unknown function
 - [ ] 2.4 Let Claude suggest a sanitizer for a cleared candidate, in the report and the scan's output; verify with tests that a suggestion changes nothing by itself and that an unknown function is dropped
 
 ## 3. Scan the real backend
