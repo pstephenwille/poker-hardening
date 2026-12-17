@@ -12,10 +12,12 @@ import {
 import type { Flow } from "./flow.ts";
 import { declaredNames } from "./flow-within-functions.ts";
 
-type FunctionWithCode =
+export type FunctionWithCode =
   ArrowFunction | FunctionDeclaration | FunctionExpression | MethodDeclaration;
 
-function isFunctionWithCode(node: Node | undefined): node is FunctionWithCode {
+export function isFunctionWithCode(
+  node: Node | undefined,
+): node is FunctionWithCode {
   return (
     (Node.isArrowFunction(node) ||
       Node.isFunctionDeclaration(node) ||
@@ -56,7 +58,7 @@ function functionsBehind(declaration: Node): FunctionWithCode[] {
   return [];
 }
 
-function calledFunctions(call: CallExpression): FunctionWithCode[] {
+export function calledFunctions(call: CallExpression): FunctionWithCode[] {
   const callee = call.getExpression();
   const name = Node.isPropertyAccessExpression(callee)
     ? callee.getNameNode()

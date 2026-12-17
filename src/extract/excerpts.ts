@@ -68,7 +68,10 @@ function topLevelDeclarationsUsedBy(code: Node): Node[] {
       return !file.isDeclarationFile() && !file.isInNodeModules();
     })
     .flatMap((declaration) => {
-      if (Node.isFunctionDeclaration(declaration)) {
+      if (
+        Node.isFunctionDeclaration(declaration) ||
+        Node.isClassDeclaration(declaration)
+      ) {
         return isTopLevel(declaration) ? declaration : [];
       }
       const statement = Node.isVariableDeclaration(declaration)
@@ -94,21 +97,26 @@ function toExcerpt(code: Node, root: string): Excerpt {
 
 /**
  * A check can decide what happens to a value without the value passing through it, as in
- * `isAllowed(path) ? path : "/"`. The functions and constants that the path's code uses
+ * `isAllowed(path) ? path : "/"`. The functions, classes and constants that the code uses
  * are therefore included too, and whatever those use in turn.
  */
-export function excerptsAlong(
-  path: Place[],
-  codebase: Project,
-  root: string,
-): Excerpt[] {
-  const pieces = new Set(
-    path.map((place) => enclosingCode(nodeAt(place, codebase, root))),
-  );
+export function excerptsOf(code: Node[], root: string): Excerpt[] {
+  const pieces = new Set(code);
   for (const piece of pieces) {
     for (const used of topLevelDeclarationsUsedBy(piece)) {
       pieces.add(used);
     }
   }
   return [...pieces].map((piece) => toExcerpt(piece, root));
+}
+
+export function excerptsAlong(
+  path: Place[],
+  codebase: Project,
+  root: string,
+): Excerpt[] {
+  return excerptsOf(
+    path.map((place) => enclosingCode(nodeAt(place, codebase, root))),
+    root,
+  );
 }
