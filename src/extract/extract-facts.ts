@@ -1,0 +1,66 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Node, Project } from "ts-morph";
+import { findFlowsBetweenFunctions } from "./flow-between-functions.ts";
+import { findFlowsWithinFunctions } from "./flow-within-functions.ts";
+import { placeOf } from "./place.ts";
+import { findSinks, findSources } from "./roles.ts";
+
+type Row = (string | number)[];
+
+function writeRelation(folder: string, relation: string, rows: Row[]): void {
+  const lines = new Set(rows.map((row) => `${row.join("\t")}\n`));
+  writeFileSync(join(folder, `${relation}.facts`), [...lines].join(""));
+}
+
+export function extractFacts(
+  codebase: Project,
+  root: string,
+  folder: string,
+): void {
+  const files = codebase
+    .getSourceFiles()
+    .filter((file) => !file.isDeclarationFile() && !file.isInNodeModules());
+  const flows = files.flatMap((file) => [
+    ...findFlowsWithinFunctions(file),
+    ...findFlowsBetweenFunctions(file),
+  ]);
+  const sources = files.flatMap(findSources);
+  const sinks = files.flatMap(findSinks);
+
+  const places = [
+    ...flows.flatMap((flow) => [flow.from, flow.to]),
+    ...sources,
+    ...sinks.map((sink) => sink.node),
+  ].map((node) => placeOf(node, root));
+  const placeId = (node: Node) => placeOf(node, root).id;
+
+  mkdirSync(folder, { recursive: true });
+  writeRelation(
+    folder,
+    "node",
+    places.map((place) => [
+      place.id,
+      place.file,
+      place.startLine,
+      place.startColumn,
+      place.endLine,
+      place.endColumn,
+    ]),
+  );
+  writeRelation(
+    folder,
+    "flow",
+    flows.map((flow) => [placeId(flow.from), placeId(flow.to)]),
+  );
+  writeRelation(
+    folder,
+    "source",
+    sources.map((source) => [placeId(source)]),
+  );
+  writeRelation(
+    folder,
+    "sink",
+    sinks.map((sink) => [placeId(sink.node), sink.kind]),
+  );
+}
