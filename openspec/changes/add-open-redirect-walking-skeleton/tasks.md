@@ -41,7 +41,7 @@ Each task is one GitHub issue and one pull request, and the pull request ticks o
 ## 6. Report
 
 - [x] 6.1 Write findings, cleared candidates and unjudged candidates as SARIF with their paths; verify against the official SARIF 2.1.0 schema, including a scan with no candidates
-- [ ] 6.2 Add fingerprints; verify with tests that added blank lines leave one unchanged, that editing a function on the path changes it, and that two identical candidates get different ones
+- [x] 6.2 Add fingerprints; verify with tests that added blank lines leave one unchanged, that editing a function on the path changes it, and that two identical candidates get different ones
 
 ## 7. Run it end to end
 
