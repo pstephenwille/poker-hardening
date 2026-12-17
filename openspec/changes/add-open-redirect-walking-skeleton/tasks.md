@@ -21,7 +21,7 @@ Each task is one GitHub issue and one pull request, and the pull request ticks o
 ## 3. Extract facts
 
 - [x] 3.1 Load a codebase from its `tsconfig.json`, and stop with a clear error when the configuration is missing or an import can't be resolved; verify with tests for both errors
-- [ ] 3.2 Record sources and sinks by the Hono declaration they resolve to; verify with tests that the practice app's own `redirect` method is not a sink
+- [x] 3.2 Record sources and sinks by the Hono declaration they resolve to; verify with tests that the practice app's own `redirect` method is not a sink
 - [ ] 3.3 Record flow within a function: variables, operators, template strings, `await` and property access; verify with one test for each
 - [ ] 3.4 Record flow between functions: arguments, return values, functions in other files, and functions outside the codebase; verify with one test for each
 - [ ] 3.5 Write the facts as tab-separated files in the scan's folder; verify with a test that reads them back
