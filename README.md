@@ -16,7 +16,24 @@ This prints how many candidates ended up in each group:
 - **Cleared:** Claude judged them to be harmless.
 - **Unjudged:** there is no verdict. Check these yourself, because they may not be safe.
 
+It then says how many verdicts were reused from earlier scans, and which findings are new or gone since the previous scan of the same codebase.
+
 **"Findings: 0" doesn't mean that an app is safe.** The scanner only looks for open redirects that start from the query string.
+
+### What a scan remembers
+
+Each verdict is stored in the database under a fingerprint of exactly what Claude was asked: the model, the instructions, the code shown and the path. When a later scan would ask the same question, it reuses the stored verdict instead. That costs nothing, and the report marks the result with `"verdictReused": true`. If any of those things changes, even if the code only moves to other lines, Claude is asked again. An unjudged candidate is never stored, so the next scan asks about it again.
+
+Each scan is recorded as well, with its codebase, commit, judge model and results. That is how the output knows what is new or gone.
+
+To have Claude judge a candidate again, find `questionFingerprint` in its result in `report.sarif`, and remove that verdict:
+
+```sh
+docker compose exec database psql -U poker_hardening \
+  -c "delete from verdicts where question_fingerprint = '<questionFingerprint>'"
+```
+
+`truncate verdicts` removes them all.
 
 ### Trusting a sanitizer
 
@@ -45,7 +62,7 @@ It gives one finding: `/..//evil.example` got past `sanitizeReturnTo`. Scanning 
 
 ### Files from a scan
 
-Each scan keeps its evidence in its own folder under `runs/`:
+Verdicts and the history of scans are in the database. Each scan also keeps its evidence in its own folder under `runs/`:
 
 | File                                                | What it holds                                                                                            |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -57,7 +74,7 @@ Each scan keeps its evidence in its own folder under `runs/`:
 | `facts/recognizedSanitizer.facts`                   | Each result of an approved sanitizer, where a path stops                                                 |
 | `query/candidate.csv`                               | Each path's start and end                                                                                |
 | `query/candidateStep.csv`                           | The steps along each path                                                                                |
-| `report.sarif`                                      | The results, with Claude's reasoning and the path for each one                                           |
+| `report.sarif`                                      | The results, with Claude's reasoning, the path and the fingerprint of the question for each one          |
 
 The `.facts` and `.csv` files are tab-separated text. A place such as `src/app.ts:12:18-12:37` means line 12, columns 18 to 37. SARIF is a standard format for analyzer results that many editors and security tools can open.
 
@@ -67,7 +84,7 @@ To check the scanner itself, with real Claude, against the practice app's known 
 pnpm verify:planted
 ```
 
-It takes about 30 seconds, and fails if any answer is wrong.
+The first run takes about 40 seconds, and fails if any answer is wrong. Later runs reuse the stored verdicts and take about a second, until the practice app or the prompt changes.
 
 ## Development
 

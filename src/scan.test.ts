@@ -335,10 +335,9 @@ describe("Scanning the practice app a second time", () => {
         (result: { properties: object }) => result.properties,
       ),
     ).toEqual(
-      Array(PLANTED_CANDIDATES).fill({
-        severity: "medium",
-        verdictReused: true,
-      }),
+      Array(PLANTED_CANDIDATES).fill(
+        expect.objectContaining({ severity: "medium", verdictReused: true }),
+      ),
     );
   });
 

@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { questionFingerprintOf } from "../judge/ask-claude-code.ts";
+import { buildPrompt } from "../judge/prompt.ts";
 import type { Judgment, Severity } from "../judge/request-judgment.ts";
 import { exampleEvidence } from "../testing/example-evidence.ts";
 import { sarifProblems } from "../testing/sarif-problems.ts";
@@ -111,7 +113,7 @@ describe("A verdict from an earlier scan", () => {
       },
     ]);
 
-    expect(report.runs[0]?.results?.[0]?.properties).toEqual({
+    expect(report.runs[0]?.results?.[0]?.properties).toMatchObject({
       severity: "high",
       verdictReused: true,
     });
@@ -121,8 +123,25 @@ describe("A verdict from an earlier scan", () => {
   test("is not marked when Claude was asked in this scan", () => {
     const [result] = resultsFor(finding("high")) ?? [];
 
-    expect(result?.properties).toEqual({ severity: "high" });
+    expect(result?.properties).not.toHaveProperty("verdictReused");
   });
+});
+
+describe("Each result points to its stored verdict", () => {
+  test.each([
+    ["a finding", finding("high")],
+    ["a cleared candidate", cleared],
+    ["an unjudged candidate", unjudged],
+  ])(
+    "for %s, by the fingerprint of the question Claude was asked",
+    (_kind, judgment) => {
+      const [result] = resultsFor(judgment) ?? [];
+
+      expect(result?.properties?.questionFingerprint).toBe(
+        questionFingerprintOf(buildPrompt(exampleEvidence())),
+      );
+    },
+  );
 });
 
 describe("Each result shows where the problem is", () => {
