@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { describe, expect, test } from "vitest";
-import { testDatabase } from "./test-database.ts";
+import { emptyTestDatabase } from "./test-database.ts";
 
 async function tableNames(database: pg.Pool) {
   const { rows } = await database.query<{ table_name: string }>(
@@ -11,8 +11,8 @@ async function tableNames(database: pg.Pool) {
 
 describe("Databases for tests", () => {
   test("are separate, so a table made in one is not in another", async () => {
-    const first = await testDatabase();
-    const second = await testDatabase();
+    const first = await emptyTestDatabase();
+    const second = await emptyTestDatabase();
 
     await first.query("create table notes (text text)");
 
