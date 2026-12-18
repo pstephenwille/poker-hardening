@@ -21,6 +21,21 @@ function reasonIn(stderr: string): string {
   return errors.length > 0 ? errors.join(" ") : stderr.trim();
 }
 
+const NOT_INSTALLED = "CodeQL is not installed. Run scripts/install-codeql.sh";
+
+const isMissingProgram = (error: Error | undefined) =>
+  (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
+
+export function checkCodeqlInstalled(command = "codeql"): void {
+  const { error } = spawnSync(command, ["version", "--format=terse"]);
+  if (isMissingProgram(error)) {
+    throw new Error(NOT_INSTALLED);
+  }
+  if (error) {
+    throw error;
+  }
+}
+
 function runCodeqlCommand(
   command: string,
   codeqlArguments: string[],
@@ -29,8 +44,8 @@ function runCodeqlCommand(
   const { error, status, stderr } = spawnSync(command, codeqlArguments, {
     encoding: "utf8",
   });
-  if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
-    throw new Error("CodeQL is not installed. Run scripts/install-codeql.sh");
+  if (isMissingProgram(error)) {
+    throw new Error(NOT_INSTALLED);
   }
   if (error) {
     throw error;
