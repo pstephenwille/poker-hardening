@@ -1,0 +1,63 @@
+name: CodeQL reference
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out the code to analyze
+        uses: actions/checkout@v7
+        with:
+          path: code
+      - name: Check out poker-hardening
+        uses: actions/checkout@v7
+        with:
+          repository: pstephenwille/poker-hardening
+          ref: main
+          path: hardening
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: hardening/.nvmrc
+      - name: Cache CodeQL
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/codeql-*
+          key: codeql-${{ hashFiles('hardening/scripts/install-codeql.sh') }}
+      - name: Install CodeQL
+        run: |
+          hardening/scripts/install-codeql.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Cache compiled CodeQL queries
+        uses: actions/cache@v6
+        with:
+          path: ~/.codeql/compile-cache
+          key: codeql-queries-${{ hashFiles('hardening/scripts/install-codeql.sh', 'hardening/codeql/**') }}
+      - name: Analyze with CodeQL
+        run: node hardening/src/analyze-with-codeql-cli.ts code analysis
+      - name: Record the analyzed commit in the report
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          jq --arg uri "$REPOSITORY_URL" --arg commit "$(git -C code rev-parse HEAD)" \
+            '.runs |= map(.versionControlProvenance = [{repositoryUri: $uri, revisionId: $commit}])' \
+            analysis/codeql.sarif > codeql-report.sarif
+      - name: Upload the report to code scanning
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: codeql-report.sarif
+          checkout_path: code
+          category: poker-hardening/open-redirect
+      - name: Keep the report for pnpm compare
+        uses: actions/upload-artifact@v7
+        with:
+          name: codeql-report
+          path: codeql-report.sarif
