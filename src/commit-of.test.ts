@@ -1,42 +1,21 @@
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { commitOf } from "./commit-of.ts";
+import { committedRepository, git } from "./testing/git-repository.ts";
 import { temporaryFolder } from "./testing/temporary-folder.ts";
 
-function git(folder: string, ...gitArguments: string[]): string {
-  return execFileSync("git", gitArguments, {
-    cwd: folder,
-    encoding: "utf8",
-  }).trim();
-}
-
-function committedRepository(): string {
-  const repository = temporaryFolder({
+function repositoryWithAppAndDocs(): string {
+  return committedRepository({
     "app/main.ts": "export const greeting = 'hello';",
     "docs/notes.md": "Notes.",
   });
-  git(repository, "init", "--quiet");
-  git(repository, "add", ".");
-  git(
-    repository,
-    "-c",
-    "user.name=Scanner",
-    "-c",
-    "user.email=scanner@example.com",
-    "commit",
-    "--quiet",
-    "--message",
-    "First",
-  );
-  return repository;
 }
 
 describe("The commit of a scanned codebase", () => {
   describe("in a git working copy with nothing changed", () => {
     test("is the checked-out commit, with no uncommitted changes", () => {
-      const repository = committedRepository();
+      const repository = repositoryWithAppAndDocs();
 
       expect(commitOf(join(repository, "app"))).toEqual({
         sha: git(repository, "rev-parse", "HEAD"),
@@ -47,7 +26,7 @@ describe("The commit of a scanned codebase", () => {
 
   describe("in a git working copy with changes", () => {
     test("has uncommitted changes when a file in the codebase was edited", () => {
-      const repository = committedRepository();
+      const repository = repositoryWithAppAndDocs();
       writeFileSync(
         join(repository, "app/main.ts"),
         "export const greeting = 'hi';",
@@ -59,7 +38,7 @@ describe("The commit of a scanned codebase", () => {
     });
 
     test("has uncommitted changes when a file was added to the codebase", () => {
-      const repository = committedRepository();
+      const repository = repositoryWithAppAndDocs();
       writeFileSync(
         join(repository, "app/extra.ts"),
         "export const extra = 1;",
@@ -71,7 +50,7 @@ describe("The commit of a scanned codebase", () => {
     });
 
     test("has none when only files outside the codebase changed", () => {
-      const repository = committedRepository();
+      const repository = repositoryWithAppAndDocs();
       writeFileSync(join(repository, "docs/notes.md"), "Other notes.");
 
       expect(commitOf(join(repository, "app"))?.hasUncommittedChanges).toBe(
