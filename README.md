@@ -89,6 +89,8 @@ docker compose down       # stop it
 
 It listens on port 5433, and only on this machine.
 
+The tests don't use it. They start their own Postgres with [Testcontainers](https://testcontainers.com), so Docker must be running.
+
 ```sh
 pnpm install
 pnpm check      # linter and formatter
