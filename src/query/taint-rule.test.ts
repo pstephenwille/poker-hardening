@@ -26,7 +26,7 @@ function query(facts: Facts) {
     "recognizedSanitizer.facts": toRows(facts.recognizedSanitizer),
   });
   runSouffle({
-    rulePath: "rules/open-redirect.dl",
+    rulePath: "rules/taint.dl",
     factsFolder: folder,
     outputFolder: folder,
   });
@@ -45,7 +45,7 @@ describe("A path from a source to a redirect is a candidate", () => {
       sink: [["input", REDIRECT]],
     });
 
-    expect(candidates).toEqual([["input", "input"]]);
+    expect(candidates).toEqual([["input", "input", REDIRECT]]);
     expect(steps).toEqual([]);
   });
 
@@ -61,10 +61,10 @@ describe("A path from a source to a redirect is a candidate", () => {
       sink: [["destination", REDIRECT]],
     });
 
-    expect(candidates).toEqual([["input", "destination"]]);
+    expect(candidates).toEqual([["input", "destination", REDIRECT]]);
     expect(steps).toEqual([
-      ["input", "destination", "input", "variable"],
-      ["input", "destination", "variable", "destination"],
+      ["input", "destination", REDIRECT, "input", "variable"],
+      ["input", "destination", REDIRECT, "variable", "destination"],
     ]);
   });
 
@@ -80,7 +80,7 @@ describe("A path from a source to a redirect is a candidate", () => {
       sink: [["destination", REDIRECT]],
     });
 
-    expect(candidates).toEqual([["input", "destination"]]);
+    expect(candidates).toEqual([["input", "destination", REDIRECT]]);
   });
 });
 
@@ -93,16 +93,6 @@ describe("Anything else is not a candidate", () => {
         ["destination", "input"],
       ],
       sink: [["destination", REDIRECT]],
-    });
-
-    expect(candidates).toEqual([]);
-  });
-
-  test("ignores sinks of another kind", () => {
-    const { candidates } = query({
-      source: [["input"]],
-      flow: [["input", "page"]],
-      sink: [["page", "another-kind"]],
     });
 
     expect(candidates).toEqual([]);
@@ -125,10 +115,11 @@ describe("A value written to a cookie comes back wherever that cookie is read", 
   test("the path goes through the cookie", () => {
     const { candidates, steps } = throughCookie("next", "next");
 
-    expect(candidates).toEqual([["input", "destination"]]);
+    expect(candidates).toEqual([["input", "destination", REDIRECT]]);
     expect(steps).toContainEqual([
       "input",
       "destination",
+      REDIRECT,
       "written value",
       "read value",
     ]);
@@ -145,7 +136,7 @@ describe("A value written to a cookie comes back wherever that cookie is read", 
     "if the %s name is unknown, it could be that cookie",
     (_use, writtenName, readName) => {
       expect(throughCookie(writtenName, readName).candidates).toEqual([
-        ["input", "destination"],
+        ["input", "destination", REDIRECT],
       ]);
     },
   );
@@ -177,8 +168,10 @@ describe("A recognized sanitizer's result can be trusted", () => {
       sink: [["destination", REDIRECT]],
     });
 
-    expect(candidates).toEqual([["input", "destination"]]);
-    expect(steps).toEqual([["input", "destination", "input", "destination"]]);
+    expect(candidates).toEqual([["input", "destination", REDIRECT]]);
+    expect(steps).toEqual([
+      ["input", "destination", REDIRECT, "input", "destination"],
+    ]);
   });
 
   test("only for the kind of sink it was approved for", () => {
@@ -189,6 +182,47 @@ describe("A recognized sanitizer's result can be trusted", () => {
       sink: [["destination", REDIRECT]],
     });
 
-    expect(candidates).toEqual([["input", "destination"]]);
+    expect(candidates).toEqual([["input", "destination", REDIRECT]]);
+  });
+});
+
+const XSS = "xss";
+
+describe("A sink of several kinds", () => {
+  test("gives a candidate of each kind, along the same path", () => {
+    const { candidates, steps } = query({
+      source: [["input"]],
+      flow: [["input", "navigation"]],
+      sink: [
+        ["navigation", REDIRECT],
+        ["navigation", XSS],
+      ],
+    });
+
+    expect(candidates.sort()).toEqual([
+      ["input", "navigation", REDIRECT],
+      ["input", "navigation", XSS],
+    ]);
+    expect(steps.sort()).toEqual([
+      ["input", "navigation", REDIRECT, "input", "navigation"],
+      ["input", "navigation", XSS, "input", "navigation"],
+    ]);
+  });
+
+  test("a sanitizer recognized for one kind leaves the other kind's candidate", () => {
+    const { candidates } = query({
+      source: [["input"]],
+      flow: [
+        ["input", "local path"],
+        ["local path", "navigation"],
+      ],
+      sink: [
+        ["navigation", REDIRECT],
+        ["navigation", XSS],
+      ],
+      recognizedSanitizer: [["local path", REDIRECT]],
+    });
+
+    expect(candidates).toEqual([["input", "navigation", XSS]]);
   });
 });
