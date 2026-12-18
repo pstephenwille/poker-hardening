@@ -96,6 +96,14 @@ scripts/install-souffle.sh
 
 It downloads Soufflé's package for Ubuntu 24.04, checks it against a pinned checksum and installs it with `apt`, which asks for your password. There is no package for Ubuntu 26.04, but this one works there.
 
+[CodeQL](https://codeql.github.com) 2.27.6 is the reference analyzer that the scanner is compared with:
+
+```sh
+scripts/install-codeql.sh
+```
+
+It downloads CodeQL's JavaScript bundle, about 140 MB, checks it against a pinned checksum and unpacks it into `~/.local/share`, with `codeql` linked in `~/.local/bin`. It needs no password. CodeQL is free to use on open-source code, and both poker-timer apps are public.
+
 Scans keep verdicts and their history in Postgres, with the pgvector extension for later. It runs in Docker:
 
 ```sh

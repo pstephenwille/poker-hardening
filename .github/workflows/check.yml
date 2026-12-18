@@ -26,4 +26,13 @@ jobs:
       - run: pnpm typecheck
       - name: Install Soufflé
         run: scripts/install-souffle.sh
+      - name: Cache CodeQL
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/codeql-*
+          key: codeql-${{ hashFiles('scripts/install-codeql.sh') }}
+      - name: Install CodeQL
+        run: |
+          scripts/install-codeql.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: pnpm test
