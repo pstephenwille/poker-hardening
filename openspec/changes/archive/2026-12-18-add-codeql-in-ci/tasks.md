@@ -14,4 +14,4 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 ## 3. Backend
 
-- [ ] 3.1 Call the workflow from the backend on pull requests and pushes to `master`; verify that the run uploads the report, and that alerts appear in the Security tab after merging
+- [x] 3.1 Call the workflow from the backend on pull requests and pushes to `master`; verify that the run uploads the report, and that alerts appear in the Security tab after merging
