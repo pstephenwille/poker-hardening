@@ -4,7 +4,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 ## 1. CodeQL
 
-- [ ] 1.1 Install CodeQL 2.27.6 with a pinned checksum, locally and in CI, and document it; verify that `codeql version` works after the script, in CI too
+- [x] 1.1 Install CodeQL 2.27.6 with a pinned checksum, locally and in CI, and document it; verify that `codeql version` works after the script, in CI too
 - [ ] 1.2 Add the Hono model pack and the custom open-redirect query; verify with a test that CodeQL reports exactly `/continue` and `/welcome` in the practice app
 - [ ] 1.3 Run CodeQL on a directory and keep its report in a given folder, and say how to install it when it's missing; verify with tests for the practice app and a missing program
 
