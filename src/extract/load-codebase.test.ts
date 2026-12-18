@@ -1,3 +1,4 @@
+import { join, relative } from "node:path";
 import { describe, expect, test } from "vitest";
 import { temporaryFolder } from "../testing/temporary-folder.ts";
 import { loadCodebase } from "./load-codebase.ts";
@@ -51,5 +52,51 @@ describe("A codebase with gaps is refused, because scanning it could miss candid
     });
 
     expect(() => loadCodebase(folder)).toThrow(/"\.\/missing\.ts" in main\.ts/);
+  });
+});
+
+describe("A codebase whose tsconfig.json only references other configs, as in Vite's React template", () => {
+  const viteStyleConfigs = {
+    "tsconfig.json": JSON.stringify({
+      files: [],
+      references: [
+        { path: "./tsconfig.app.json" },
+        { path: "./tsconfig.node.json" },
+      ],
+    }),
+    "tsconfig.app.json": `{
+      // Vite writes comments in its configs.
+      "compilerOptions": { "jsx": "react-jsx", "allowImportingTsExtensions": true, "noEmit": true },
+      "include": ["src"]
+    }`,
+    "tsconfig.node.json": JSON.stringify({ include: ["vite.config.ts"] }),
+    "src/main.tsx":
+      'import { Page } from "./page.tsx"; export const app = <Page />;',
+    "src/page.tsx": "export function Page() { return <p>Hello</p>; }",
+    "vite.config.ts": "export default {};",
+  };
+
+  test("loads the files of every referenced config", () => {
+    const folder = temporaryFolder(viteStyleConfigs);
+
+    const names = loadCodebase(folder)
+      .getSourceFiles()
+      .map((file) => relative(folder, file.getFilePath()));
+
+    expect(names.sort()).toEqual([
+      "src/main.tsx",
+      "src/page.tsx",
+      "vite.config.ts",
+    ]);
+  });
+
+  test("stops when a referenced config is missing, naming it", () => {
+    const { "tsconfig.node.json": _left, ...withoutNodeConfig } =
+      viteStyleConfigs;
+    const folder = temporaryFolder(withoutNodeConfig);
+
+    expect(() => loadCodebase(folder)).toThrow(
+      `tsconfig.json references ${join(folder, "tsconfig.node.json")}, which doesn't exist`,
+    );
   });
 });
