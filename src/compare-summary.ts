@@ -1,6 +1,6 @@
-import type { ComparedRedirect } from "./reference/compare-with-codeql.ts";
+import type { ComparedSink } from "./reference/compare-with-codeql.ts";
 
-type WhoReports = ComparedRedirect["whoReports"];
+type WhoReports = ComparedSink["whoReports"];
 
 export interface ReportPaths {
   scanner: string;
@@ -16,11 +16,12 @@ const LABEL_OF_WHO_REPORTS: Record<WhoReports, string> = {
   neither: "neither",
 };
 
-const HEADINGS = ["Redirect", "Scanner", "CodeQL", "Reported by"];
+const HEADINGS = ["Sink", "Kind", "Scanner", "CodeQL", "Reported by"];
 
-function rowsOf(comparison: ComparedRedirect[]): string[][] {
-  return comparison.map(({ file, line, scanner, codeql, whoReports }) => [
+function rowsOf(comparison: ComparedSink[]): string[][] {
+  return comparison.map(({ file, line, kind, scanner, codeql, whoReports }) => [
     `${file}:${line}`,
+    kind,
     scanner,
     codeql,
     LABEL_OF_WHO_REPORTS[whoReports],
@@ -42,9 +43,9 @@ function alignedTable(rows: string[][]): string[] {
   );
 }
 
-function totals(comparison: ComparedRedirect[]): string {
+function totals(comparison: ComparedSink[]): string {
   const countOf = (whoReports: WhoReports) =>
-    comparison.filter((redirect) => redirect.whoReports === whoReports).length;
+    comparison.filter((sink) => sink.whoReports === whoReports).length;
   return [
     `Both: ${countOf("both")}`,
     `only the scanner: ${countOf("scanner")}`,
@@ -54,7 +55,7 @@ function totals(comparison: ComparedRedirect[]): string {
 }
 
 export function comparisonSummary(
-  comparison: ComparedRedirect[],
+  comparison: ComparedSink[],
   reports: ReportPaths,
 ): string {
   const reportLines = [
@@ -63,7 +64,7 @@ export function comparisonSummary(
   ];
   if (comparison.length === 0) {
     return [
-      "Neither analyzer found a redirect that depends on input.",
+      "Neither analyzer found a sink that depends on input.",
       ...reportLines,
     ].join("\n");
   }

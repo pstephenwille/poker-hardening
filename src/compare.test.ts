@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { compare } from "./compare.ts";
+import { PRACTICE_FRONTEND } from "./planted/practice-frontend-cases.ts";
 import { PRACTICE_APP } from "./planted/right-answers.ts";
 import {
   claudeThatAnswers,
@@ -52,6 +53,36 @@ describe("Comparing the practice app with CodeQL", () => {
   );
 });
 
+describe("Comparing the practice frontend with CodeQL", () => {
+  test(
+    "lists a navigation once for each kind, and the link that only CodeQL reports",
+    async () => {
+      const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
+
+      const { comparison } = await compare({
+        directory: PRACTICE_FRONTEND,
+        askClaude,
+        database: await testDatabase(),
+        runsFolder: temporaryFolder(),
+      });
+
+      const rowsIn = (file: string) =>
+        comparison
+          .filter((row) => row.file === file)
+          .map(({ line, kind, whoReports }) => `${line} ${kind} ${whoReports}`);
+      expect(rowsIn("src/continue-button.tsx")).toEqual([
+        "7 open-redirect both",
+        "7 xss both",
+      ]);
+      expect(rowsIn("src/external-link.tsx")).toEqual([
+        "5 open-redirect codeql",
+        "5 xss codeql",
+      ]);
+    },
+    SECONDS_FOR_CODEQL * 1000,
+  );
+});
+
 describe("When CodeQL isn't installed", () => {
   test("the comparison stops before scanning, and says how to install it", async () => {
     const { askClaude, prompts } = claudeThatAnswers(JUDGED_A_FINDING);
@@ -76,6 +107,7 @@ const OTHER_COMMIT = "0123456789abcdef0123456789abcdef01234567";
 /** CI analyzes the whole repo, so its paths start at the repo root. */
 function reportFromCi(commit: string, ...lines: number[]): string {
   const results = lines.map((line) => ({
+    ruleId: "poker-hardening/server-side-unvalidated-url-redirection",
     message: { text: "Untrusted URL redirection." },
     locations: [
       {

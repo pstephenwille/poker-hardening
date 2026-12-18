@@ -94,12 +94,14 @@ It prints a table for each app, and fails if any answer is wrong. A first run ta
 pnpm compare ../backend-poker-timer/packages/api
 ```
 
-It scans as usual, then runs CodeQL on the same directory and prints a row for every redirect either one reported. CodeQL's report and the comparison are saved next to the scanner's report, as `codeql.sarif` and `comparison.json`. CodeQL adds about 15 seconds, or 45 the first time, while it compiles its query.
+It scans as usual, then runs CodeQL on the same directory and prints a row for every sink either one reported, once for each kind: `open-redirect` or `xss`. CodeQL's report and the comparison are saved next to the scanner's report, as `codeql.sarif` and `comparison.json`. CodeQL adds about 15 seconds, or 45 the first time, while it compiles its query.
 
-Out of the box, CodeQL reports nothing in either app, because it has no model of Hono. `codeql/` teaches it:
+CodeQL runs three queries: its own `js/xss` and `js/client-side-unvalidated-url-redirection`, which already know React and the DOM, and `codeql/queries/HonoOpenRedirect.ql` for the server. Out of the box, CodeQL reports nothing in the backend and misses most of the practice frontend, because it has no model of Hono or React Router. `codeql/` teaches it:
 
-- `codeql/hono-models/` is a model pack: data that tells CodeQL that `c.req.query()` is a visitor's input and the first argument of `c.redirect()` is where the browser is sent. These are the scanner's own sources and sinks.
-- `codeql/queries/HonoOpenRedirect.ql` is CodeQL's own open-redirect query, with one addition: input declared in a model pack counts. As shipped, the query only takes input from frameworks built into CodeQL, such as Express.
+- `codeql/framework-models/` is a model pack: data that tells CodeQL that `c.req.query()` and React Router's `useSearchParams()` and `useParams()` give a visitor's input, and that the first argument of `c.redirect()` is where the browser is sent. These are the scanner's own sources and sinks.
+- `codeql/queries/HonoOpenRedirect.ql` is CodeQL's own server-side open-redirect query, with one addition: input declared in a model pack counts. As shipped, the query only takes input from frameworks built into CodeQL, such as Express.
+
+CodeQL's client-side redirect query also reports Hono's redirects, because both queries read the same sink from the model pack. Both are open redirects at the same line, so the comparison lists them once.
 
 ### CodeQL in CI
 

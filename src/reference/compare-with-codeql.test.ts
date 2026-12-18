@@ -1,5 +1,6 @@
 import type { Log } from "sarif";
 import { describe, expect, test } from "vitest";
+import type { SinkKind } from "../extract/roles.ts";
 import type { Evidence } from "../judge/evidence.ts";
 import type { Judgment } from "../judge/request-judgment.ts";
 import type { JudgedCandidate } from "../report/sarif-report.ts";
@@ -34,14 +35,29 @@ const judgedAt = (line: number, judgment: Judgment): JudgedCandidate => ({
   isReused: false,
 });
 
-function codeqlReporting(...lines: number[]): Log {
+const SERVER_SIDE_REDIRECT =
+  "poker-hardening/server-side-unvalidated-url-redirection";
+const CLIENT_SIDE_REDIRECT = "js/client-side-unvalidated-url-redirection";
+const XSS = "js/xss";
+
+const codeqlReporting = (...lines: number[]) =>
+  codeqlReportingRules(
+    ...lines.map((line) => ({ ruleId: SERVER_SIDE_REDIRECT, line })),
+  );
+
+interface CodeqlResult {
+  ruleId: string;
+  line: number;
+}
+
+function codeqlReportingRules(...reported: CodeqlResult[]): Log {
   return {
     version: "2.1.0",
     runs: [
       {
         tool: { driver: { name: "CodeQL" } },
-        results: lines.map((line) => ({
-          ruleId: "poker-hardening/server-side-unvalidated-url-redirection",
+        results: reported.map(({ ruleId, line }) => ({
+          ruleId,
           message: {
             text: "Untrusted URL redirection depends on a user-provided value.",
           },
@@ -67,6 +83,7 @@ describe("Comparing the scanner's results with CodeQL's, redirect by redirect", 
       {
         file: "src/app.ts",
         line: 16,
+        kind: "open-redirect",
         scanner: "finding",
         codeql: "reported",
         whoReports: "both",
@@ -91,6 +108,7 @@ describe("Comparing the scanner's results with CodeQL's, redirect by redirect", 
       {
         file: "src/app.ts",
         line: 30,
+        kind: "open-redirect",
         scanner: "no candidate",
         codeql: "reported",
         whoReports: "codeql",
@@ -144,5 +162,61 @@ describe("Comparing the scanner's results with CodeQL's, redirect by redirect", 
     );
 
     expect(compared.map(({ line }) => line)).toEqual([16, 18, 21]);
+  });
+});
+
+function judgedOfKind(
+  line: number,
+  kind: SinkKind,
+  judgment: Judgment,
+): JudgedCandidate {
+  const judged = judgedAt(line, judgment);
+  const { evidence } = judged;
+  return {
+    ...judged,
+    evidence: { ...evidence, candidate: { ...evidence.candidate, kind } },
+  };
+}
+
+describe("Comparing results of both kinds", () => {
+  test("a navigation that both report as both kinds is listed twice, each as reported by both", () => {
+    const compared = compareWithCodeql(
+      [
+        judgedOfKind(7, "open-redirect", FINDING),
+        judgedOfKind(7, "xss", FINDING),
+      ],
+      codeqlReportingRules(
+        { ruleId: CLIENT_SIDE_REDIRECT, line: 7 },
+        { ruleId: XSS, line: 7 },
+      ),
+    );
+
+    expect(
+      compared.map(
+        ({ line, kind, whoReports }) => `${line} ${kind} ${whoReports}`,
+      ),
+    ).toEqual(["7 open-redirect both", "7 xss both"]);
+  });
+
+  test("CodeQL's XSS result doesn't match the scanner's open redirect at the same line", () => {
+    const compared = compareWithCodeql(
+      [judgedOfKind(9, "open-redirect", FINDING)],
+      codeqlReportingRules({ ruleId: XSS, line: 9 }),
+    );
+
+    expect(
+      compared.map(
+        ({ line, kind, whoReports }) => `${line} ${kind} ${whoReports}`,
+      ),
+    ).toEqual(["9 open-redirect scanner", "9 xss codeql"]);
+  });
+
+  test("a CodeQL rule of no known kind stops the comparison, naming the rule", () => {
+    expect(() =>
+      compareWithCodeql(
+        [],
+        codeqlReportingRules({ ruleId: "js/sql-injection", line: 3 }),
+      ),
+    ).toThrow("CodeQL's rule js/sql-injection has no kind in the comparison");
   });
 });

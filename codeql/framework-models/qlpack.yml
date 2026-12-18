@@ -1,4 +1,4 @@
-name: poker-hardening/hono-models
+name: poker-hardening/framework-models
 version: 0.0.1
 library: true
 extensionTargets:
