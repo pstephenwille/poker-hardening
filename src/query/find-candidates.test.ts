@@ -92,4 +92,21 @@ describe("The candidates found in the practice frontend", () => {
     expect(components).not.toContain("Greeting");
     expect(components).not.toContain("ThemeLabel");
   });
+  test("a navigation from the page's URL is a candidate of both kinds, and a link isn't a candidate", () => {
+    const cases = practiceFrontendCandidates().map(
+      (candidate) => `${componentOf(candidate.source)} ${candidate.kind}`,
+    );
+
+    expect(cases).toEqual(
+      expect.arrayContaining([
+        "ContinueButton open-redirect",
+        "ContinueButton xss",
+        "ReturnButton open-redirect",
+        "ReturnButton xss",
+        "StayInApp open-redirect",
+        "StayInApp xss",
+      ]),
+    );
+    expect(cases.join("\n")).not.toContain("ExternalLink");
+  });
 });
