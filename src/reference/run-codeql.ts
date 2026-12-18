@@ -3,12 +3,13 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CODEQL_PACKS = fileURLToPath(new URL("../../codeql", import.meta.url));
-const OPEN_REDIRECT_QUERY = join(
-  CODEQL_PACKS,
-  "queries",
-  "HonoOpenRedirect.ql",
-);
-const HONO_MODELS = "poker-hardening/hono-models";
+/** CodeQL's own client-side queries already know React and the DOM. Its server-side redirect query needs ours, for Hono. */
+const QUERIES = [
+  join(CODEQL_PACKS, "queries", "HonoOpenRedirect.ql"),
+  "codeql/javascript-queries:Security/CWE-079/Xss.ql",
+  "codeql/javascript-queries:Security/CWE-601/ClientSideUrlRedirect.ql",
+];
+const FRAMEWORK_MODELS = "poker-hardening/framework-models";
 
 const ERROR_PREFIX = "ERROR: ";
 
@@ -83,9 +84,9 @@ export function runCodeql(
       "database",
       "analyze",
       database,
-      OPEN_REDIRECT_QUERY,
+      ...QUERIES,
       `--additional-packs=${CODEQL_PACKS}`,
-      `--model-packs=${HONO_MODELS}`,
+      `--model-packs=${FRAMEWORK_MODELS}`,
       "--format=sarif-latest",
       `--output=${reportPath}`,
     ],

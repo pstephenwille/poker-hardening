@@ -1,12 +1,15 @@
 import type { Log } from "sarif";
+import type { SinkKind } from "../extract/roles.ts";
 import type { Judgment } from "../judge/request-judgment.ts";
+import type { Candidate } from "../query/find-candidates.ts";
 import type { JudgedCandidate } from "../report/sarif-report.ts";
 
 type ScannerAnswer = Judgment["outcome"] | "no candidate";
 
-export interface ComparedRedirect {
+export interface ComparedSink {
   file: string;
   line: number;
+  kind: SinkKind;
   scanner: ScannerAnswer;
   codeql: "reported" | "not reported";
   whoReports: "both" | "scanner" | "codeql" | "neither";
@@ -19,14 +22,42 @@ const PRIORITY_OF_ANSWER: Record<ScannerAnswer, number> = {
   "no candidate": 0,
 };
 
-const keyOf = (file: string, line: number) => `${file}:${line}`;
+const KIND_OF_CODEQL_RULE: Record<string, SinkKind> = {
+  "poker-hardening/server-side-unvalidated-url-redirection": "open-redirect",
+  "js/client-side-unvalidated-url-redirection": "open-redirect",
+  "js/xss": "xss",
+};
 
-/** Several candidates can end at one redirect, and the most serious answer stands for them all. */
+interface Sink {
+  file: string;
+  line: number;
+  kind: SinkKind;
+}
+
+const keyOf = ({ file, line, kind }: Sink) => `${file}:${line}:${kind}`;
+
+function kindOfCodeqlRule(ruleId: string | undefined): SinkKind {
+  const kind = ruleId ? KIND_OF_CODEQL_RULE[ruleId] : undefined;
+  if (!kind) {
+    throw new Error(`CodeQL's rule ${ruleId} has no kind in the comparison`);
+  }
+  return kind;
+}
+
+const sinkOf = ({ sink, kind }: Candidate): Sink => ({
+  file: sink.file,
+  line: sink.startLine,
+  kind,
+});
+
+const scannerSinks = (judged: JudgedCandidate[]): Sink[] =>
+  judged.map(({ evidence }) => sinkOf(evidence.candidate));
+
+/** Several candidates can end at one sink, and the most serious answer stands for them all. */
 function scannerAnswers(judged: JudgedCandidate[]): Map<string, ScannerAnswer> {
   const answers = new Map<string, ScannerAnswer>();
   for (const { evidence, judgment } of judged) {
-    const { file, startLine } = evidence.candidate.sink;
-    const key = keyOf(file, startLine);
+    const key = keyOf(sinkOf(evidence.candidate));
     const earlier = answers.get(key) ?? "no candidate";
     if (PRIORITY_OF_ANSWER[judgment.outcome] > PRIORITY_OF_ANSWER[earlier]) {
       answers.set(key, judgment.outcome);
@@ -35,26 +66,17 @@ function scannerAnswers(judged: JudgedCandidate[]): Map<string, ScannerAnswer> {
   return answers;
 }
 
-interface Redirect {
-  file: string;
-  line: number;
-}
-
-function codeqlRedirects(codeqlReport: Log): Redirect[] {
+function codeqlSinks(codeqlReport: Log): Sink[] {
   const results = codeqlReport.runs.flatMap((run) => run.results ?? []);
   return results.flatMap((result) => {
     const location = result.locations?.[0]?.physicalLocation;
     const file = location?.artifactLocation?.uri;
     const line = location?.region?.startLine;
-    return file && line ? [{ file, line }] : [];
+    return file && line
+      ? [{ file, line, kind: kindOfCodeqlRule(result.ruleId) }]
+      : [];
   });
 }
-
-const scannerRedirects = (judged: JudgedCandidate[]): Redirect[] =>
-  judged.map(({ evidence }) => ({
-    file: evidence.candidate.sink.file,
-    line: evidence.candidate.sink.startLine,
-  }));
 
 function whoReports(scanner: ScannerAnswer, isReportedByCodeql: boolean) {
   const isReportedByScanner = scanner === "finding";
@@ -67,37 +89,30 @@ function whoReports(scanner: ScannerAnswer, isReportedByCodeql: boolean) {
   return isReportedByCodeql ? "codeql" : "neither";
 }
 
-/** Only a finding counts as reported by the scanner. Results are matched by the redirect's file and line. */
+const byPosition = (first: Sink, second: Sink) =>
+  first.file.localeCompare(second.file) ||
+  first.line - second.line ||
+  first.kind.localeCompare(second.kind);
+
+/** Only a finding counts as reported by the scanner. Results are matched by the sink's file, line and kind. */
 export function compareWithCodeql(
   judged: JudgedCandidate[],
   codeqlReport: Log,
-): ComparedRedirect[] {
+): ComparedSink[] {
   const answers = scannerAnswers(judged);
-  const reported = codeqlRedirects(codeqlReport);
-  const reportedByCodeql = new Set(
-    reported.map(({ file, line }) => keyOf(file, line)),
+  const reported = codeqlSinks(codeqlReport);
+  const reportedByCodeql = new Set(reported.map(keyOf));
+  const sinks = new Map(
+    [...scannerSinks(judged), ...reported].map((sink) => [keyOf(sink), sink]),
   );
-  const redirects = new Map(
-    [...scannerRedirects(judged), ...reported].map((redirect) => [
-      keyOf(redirect.file, redirect.line),
-      redirect,
-    ]),
-  );
-  return [...redirects]
-    .map(([key, { file, line }]) => {
-      const scanner = answers.get(key) ?? "no candidate";
-      const isReportedByCodeql = reportedByCodeql.has(key);
-      return {
-        file,
-        line,
-        scanner,
-        codeql: isReportedByCodeql ? "reported" : "not reported",
-        whoReports: whoReports(scanner, isReportedByCodeql),
-      } satisfies ComparedRedirect;
-    })
-    .sort((first, second) =>
-      first.file === second.file
-        ? first.line - second.line
-        : first.file.localeCompare(second.file),
-    );
+  return [...sinks.values()].sort(byPosition).map((sink) => {
+    const scanner = answers.get(keyOf(sink)) ?? "no candidate";
+    const isReportedByCodeql = reportedByCodeql.has(keyOf(sink));
+    return {
+      ...sink,
+      scanner,
+      codeql: isReportedByCodeql ? "reported" : "not reported",
+      whoReports: whoReports(scanner, isReportedByCodeql),
+    } satisfies ComparedSink;
+  });
 }

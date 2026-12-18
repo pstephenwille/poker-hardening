@@ -2,7 +2,7 @@ import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Log } from "sarif";
 import {
-  type ComparedRedirect,
+  type ComparedSink,
   compareWithCodeql,
 } from "./reference/compare-with-codeql.ts";
 import { readDownloadedReport } from "./reference/downloaded-report.ts";
@@ -18,7 +18,7 @@ export interface CompareRequest extends ScanRequest {
 export interface CompareResult {
   scanResult: ScanResult;
   codeqlReportPath: string;
-  comparison: ComparedRedirect[];
+  comparison: ComparedSink[];
   comparisonPath: string;
 }
 
