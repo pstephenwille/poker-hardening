@@ -1,4 +1,4 @@
-import type { Location, Log, Result } from "sarif";
+import type { Location, Log, ReportingDescriptor, Result } from "sarif";
 import type { Place } from "../extract/place.ts";
 import {
   JUDGE_MODEL,
@@ -24,13 +24,22 @@ const LEVEL_OF_SEVERITY: Record<Severity, Result.level> = {
   low: "note",
 };
 
-const OPEN_REDIRECT_RULE = {
-  id: "open-redirect",
-  shortDescription: {
-    text: "A visitor's input decides where the browser is sent",
+const RULES: ReportingDescriptor[] = [
+  {
+    id: "open-redirect",
+    shortDescription: {
+      text: "A visitor's input decides where the browser is sent",
+    },
+    helpUri: "https://cwe.mitre.org/data/definitions/601.html",
   },
-  helpUri: "https://cwe.mitre.org/data/definitions/601.html",
-};
+  {
+    id: "xss",
+    shortDescription: {
+      text: "A visitor's input can make the browser run a script",
+    },
+    helpUri: "https://cwe.mitre.org/data/definitions/79.html",
+  },
+];
 
 function locationOf(place: Place): Location {
   return {
@@ -105,7 +114,7 @@ export function sarifReport(judged: JudgedCandidate[]): Log {
     runs: [
       {
         tool: {
-          driver: { name: "poker-hardening", rules: [OPEN_REDIRECT_RULE] },
+          driver: { name: "poker-hardening", rules: RULES },
         },
         columnKind: "utf16CodeUnits",
         properties: { judgeModel: JUDGE_MODEL },

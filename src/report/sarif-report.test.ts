@@ -177,3 +177,35 @@ describe("Each result carries a fingerprint", () => {
     expect(fingerprints).not.toContain(undefined);
   });
 });
+
+const ruleOfKind = (report: ReturnType<typeof sarifReport>, id: string) =>
+  report.runs[0]?.tool.driver.rules?.find((rule) => rule.id === id);
+
+describe("Each kind of candidate is reported under its own rule", () => {
+  test("an XSS finding has rule xss, which links to CWE-79", () => {
+    const example = exampleEvidence();
+    const xssEvidence = {
+      ...example,
+      candidate: { ...example.candidate, kind: "xss" as const },
+    };
+
+    const report = sarifReport([
+      { evidence: xssEvidence, judgment: finding("high"), isReused: false },
+    ]);
+
+    expect(sarifProblems(report)).toEqual([]);
+    expect(report.runs[0]?.results?.[0]?.ruleId).toBe("xss");
+    expect(ruleOfKind(report, "xss")?.helpUri).toBe(
+      "https://cwe.mitre.org/data/definitions/79.html",
+    );
+  });
+
+  test("an open redirect finding has rule open-redirect, which links to CWE-601", () => {
+    const report = reportOn(finding("high"));
+
+    expect(report.runs[0]?.results?.[0]?.ruleId).toBe("open-redirect");
+    expect(ruleOfKind(report, "open-redirect")?.helpUri).toBe(
+      "https://cwe.mitre.org/data/definitions/601.html",
+    );
+  });
+});
