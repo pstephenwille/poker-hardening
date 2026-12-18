@@ -25,3 +25,8 @@ export function commitOf(directory: string): Commit | null {
   const changes = gitOutput(directory, ["status", "--porcelain", "--", "."]);
   return { sha, hasUncommittedChanges: Boolean(changes) };
 }
+
+/** Returns the directory's path from the top of its repository, ending in a slash, or "" at the top. */
+export function pathWithinRepository(directory: string): string {
+  return gitOutput(directory, ["rev-parse", "--show-prefix"]) ?? "";
+}
