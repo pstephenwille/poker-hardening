@@ -1,7 +1,18 @@
 import type pg from "pg";
 import type { Commit } from "../commit-of.ts";
+import type { Judgment, Severity } from "../judge/request-judgment.ts";
 import { createFingerprinter } from "../report/fingerprints.ts";
 import type { JudgedCandidate } from "../report/sarif-report.ts";
+
+export interface RecordedResult {
+  fingerprint: string;
+  kind: string;
+  outcome: Judgment["outcome"];
+  severity: Severity | null;
+  file: string;
+  line: number;
+  isReused: boolean;
+}
 
 export interface ScanRecord {
   codebase: string;
@@ -9,7 +20,21 @@ export interface ScanRecord {
   judgeModel: string;
   startedAt: Date;
   reportPath: string;
-  judged: JudgedCandidate[];
+  results: RecordedResult[];
+}
+
+/** Fingerprints are made in the same order as the report's, so the two always agree. */
+export function resultsOf(judged: JudgedCandidate[]): RecordedResult[] {
+  const fingerprintOf = createFingerprinter();
+  return judged.map(({ evidence, judgment, isReused }) => ({
+    fingerprint: fingerprintOf(evidence),
+    kind: evidence.candidate.kind,
+    outcome: judgment.outcome,
+    severity: judgment.outcome === "finding" ? judgment.severity : null,
+    file: evidence.candidate.sink.file,
+    line: evidence.candidate.sink.startLine,
+    isReused,
+  }));
 }
 
 async function insertScan(
@@ -37,28 +62,25 @@ async function insertScan(
   return scan.id;
 }
 
-/** Fingerprints are made in the same order as the report's, so the two always agree. */
 async function insertResults(
   client: pg.PoolClient,
   scanId: string,
-  judged: JudgedCandidate[],
+  results: RecordedResult[],
 ): Promise<void> {
-  const fingerprintOf = createFingerprinter();
-  for (const { evidence, judgment, isReused } of judged) {
-    const { kind, sink } = evidence.candidate;
+  for (const result of results) {
     await client.query(
       `insert into scan_results
          (scan_id, fingerprint, kind, outcome, severity, file, line, is_reused)
        values ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [
         scanId,
-        fingerprintOf(evidence),
-        kind,
-        judgment.outcome,
-        judgment.outcome === "finding" ? judgment.severity : null,
-        sink.file,
-        sink.startLine,
-        isReused,
+        result.fingerprint,
+        result.kind,
+        result.outcome,
+        result.severity,
+        result.file,
+        result.line,
+        result.isReused,
       ],
     );
   }
@@ -73,7 +95,7 @@ export async function recordScan(
   try {
     await client.query("begin");
     const scanId = await insertScan(client, record);
-    await insertResults(client, scanId, record.judged);
+    await insertResults(client, scanId, record.results);
     await client.query("commit");
   } catch (error) {
     await client.query("rollback");
@@ -81,4 +103,68 @@ export async function recordScan(
   } finally {
     client.release();
   }
+}
+
+export interface PreviousScan {
+  startedAt: Date;
+  commitSha: string | null;
+  reportPath: string;
+  findings: RecordedResult[];
+}
+
+interface ResultRow {
+  fingerprint: string;
+  kind: string;
+  outcome: RecordedResult["outcome"];
+  severity: Severity | null;
+  file: string;
+  line: number;
+  is_reused: boolean;
+}
+
+async function findingsOfScan(
+  database: pg.Pool,
+  scanId: string,
+): Promise<RecordedResult[]> {
+  const { rows } = await database.query<ResultRow>(
+    `select fingerprint, kind, outcome, severity, file, line, is_reused
+     from scan_results
+     where scan_id = $1 and outcome = 'finding'
+     order by file, line`,
+    [scanId],
+  );
+  return rows.map(({ is_reused, ...result }) => ({
+    ...result,
+    isReused: is_reused,
+  }));
+}
+
+export async function findPreviousScan(
+  database: pg.Pool,
+  codebase: string,
+  startedBefore: Date,
+): Promise<PreviousScan | null> {
+  const { rows } = await database.query<{
+    id: string;
+    started_at: Date;
+    commit_sha: string | null;
+    report_path: string;
+  }>(
+    `select id, started_at, commit_sha, report_path
+     from scans
+     where codebase = $1 and started_at < $2
+     order by started_at desc
+     limit 1`,
+    [codebase, startedBefore],
+  );
+  const [scan] = rows;
+  if (!scan) {
+    return null;
+  }
+  return {
+    startedAt: scan.started_at,
+    commitSha: scan.commit_sha,
+    reportPath: scan.report_path,
+    findings: await findingsOfScan(database, scan.id),
+  };
 }

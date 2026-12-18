@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type pg from "pg";
 import { commitOf } from "./commit-of.ts";
-import { recordScan } from "./database/scans.ts";
+import { findPreviousScan, recordScan, resultsOf } from "./database/scans.ts";
 import { extractFacts } from "./extract/extract-facts.ts";
 import { loadCodebase } from "./extract/load-codebase.ts";
 import { type AskClaude, JUDGE_MODEL } from "./judge/ask-claude-code.ts";
@@ -16,6 +16,7 @@ import {
   checkApprovals,
   codebaseName,
 } from "./sanitizers/approvals.ts";
+import { changesSince, type ScanChanges } from "./scan-changes.ts";
 
 type Outcome = Judgment["outcome"];
 
@@ -25,6 +26,7 @@ export interface ScanResult {
   judged: JudgedCandidate[];
   counts: Record<Outcome, number>;
   lapsedApprovals: Approval[];
+  changes: ScanChanges | null;
 }
 
 /** Creating the folder fails if it exists, so a scan can never overwrite another. */
@@ -84,13 +86,20 @@ export async function scan({
     reportPath,
     `${JSON.stringify(sarifReport(judged), null, 2)}\n`,
   );
+  const results = resultsOf(judged);
+  const codebaseLabel = codebaseName(directory) ?? resolve(directory);
+  const previousScan = await findPreviousScan(
+    database,
+    codebaseLabel,
+    startedAt,
+  );
   await recordScan(database, {
-    codebase: codebaseName(directory) ?? resolve(directory),
+    codebase: codebaseLabel,
     commit: commitOf(directory),
     judgeModel: JUDGE_MODEL,
     startedAt,
     reportPath,
-    judged,
+    results,
   });
   return {
     folder,
@@ -98,5 +107,6 @@ export async function scan({
     judged,
     counts: countOutcomes(judged),
     lapsedApprovals: lapsed,
+    changes: previousScan && changesSince(previousScan, results),
   };
 }

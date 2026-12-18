@@ -263,31 +263,32 @@ describe("Scanning code with nothing to report", () => {
   });
 });
 
+const APPROVED_FILE = "src/same-app-path.ts";
+const APPROVED_FUNCTION = "sameAppPath";
+
+function approvalWith(codeFingerprint: string): Approval {
+  return {
+    codebase: "@poker-hardening/practice-app",
+    file: APPROVED_FILE,
+    functionName: APPROVED_FUNCTION,
+    sinkKind: "open-redirect",
+    codeFingerprint,
+    approvedOn: "2026-12-17",
+  };
+}
+
+function currentFingerprint(): string {
+  const check = findFunctionNamed(
+    APPROVED_FUNCTION,
+    APPROVED_FILE,
+    loadCodebase(PRACTICE_APP),
+    PRACTICE_APP,
+  );
+  return check ? codeFingerprintOf(check, PRACTICE_APP) : "not found";
+}
+
 describe("When the practice app's adequate check is approved", () => {
   const folder = PRACTICE_APP;
-  const file = "src/same-app-path.ts";
-  const functionName = "sameAppPath";
-
-  function approvalWith(codeFingerprint: string): Approval {
-    return {
-      codebase: "@poker-hardening/practice-app",
-      file,
-      functionName,
-      sinkKind: "open-redirect",
-      codeFingerprint,
-      approvedOn: "2026-12-17",
-    };
-  }
-
-  function currentFingerprint(): string {
-    const check = findFunctionNamed(
-      functionName,
-      file,
-      loadCodebase(folder),
-      folder,
-    );
-    return check ? codeFingerprintOf(check, folder) : "not found";
-  }
 
   test("its candidate is no longer reported or sent to Claude", async () => {
     const { askClaude, prompts } = claudeThatAnswers(JUDGED_A_FINDING);
@@ -354,5 +355,81 @@ describe("Scanning the practice app a second time", () => {
 
     expect(prompts).toHaveLength(1);
     expect(second.counts.unjudged).toBe(0);
+  });
+});
+
+describe("After a scan, the changes since the previous scan of the same codebase", () => {
+  const scanThePracticeApp = (database: pg.Pool, approvals: Approval[] = []) =>
+    scanWith(PRACTICE_APP, claudeThatAnswers(JUDGED_A_FINDING).askClaude, {
+      database,
+      approvals,
+    });
+
+  test("are unknown for the first scan", async () => {
+    const database = await testDatabase();
+
+    const { changes } = await scanThePracticeApp(database);
+
+    expect(changes).toBeNull();
+  });
+
+  test("are nothing when every finding is the same", async () => {
+    const database = await testDatabase();
+    await scanThePracticeApp(database);
+
+    const { changes } = await scanThePracticeApp(database);
+
+    expect(changes?.newFindings).toEqual([]);
+    expect(changes?.goneFindings).toEqual([]);
+  });
+
+  test("include a finding that is gone, with where it was", async () => {
+    const database = await testDatabase();
+    await scanThePracticeApp(database);
+
+    const { changes } = await scanThePracticeApp(database, [
+      approvalWith(currentFingerprint()),
+    ]);
+
+    expect(changes?.newFindings).toEqual([]);
+    expect(changes?.goneFindings).toEqual([
+      expect.objectContaining({
+        file: "src/app.ts",
+        line: 25,
+        severity: "medium",
+      }),
+    ]);
+  });
+
+  test("include a finding that is new, with where it is", async () => {
+    const database = await testDatabase();
+    await scanThePracticeApp(database, [approvalWith(currentFingerprint())]);
+
+    const { changes } = await scanThePracticeApp(database);
+
+    expect(changes?.goneFindings).toEqual([]);
+    expect(changes?.newFindings).toEqual([
+      expect.objectContaining({
+        file: "src/app.ts",
+        line: 25,
+        severity: "medium",
+      }),
+    ]);
+  });
+
+  test("ignore a scan of another codebase in between", async () => {
+    const database = await testDatabase();
+    const first = await scanThePracticeApp(database);
+    await scanWith(
+      temporaryFolder({ "tsconfig.json": "{}", "main.ts": "" }),
+      claudeThatAnswers(JUDGED_A_FINDING).askClaude,
+      { database },
+    );
+
+    const { changes } = await scanThePracticeApp(database);
+
+    expect(changes?.newFindings).toEqual([]);
+    expect(changes?.goneFindings).toEqual([]);
+    expect(changes?.previousScan.reportPath).toBe(first.reportPath);
   });
 });
