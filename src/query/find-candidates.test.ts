@@ -109,4 +109,14 @@ describe("The candidates found in the practice frontend", () => {
     );
     expect(cases.join("\n")).not.toContain("ExternalLink");
   });
+  test("a value passed to a component that writes it as HTML is a candidate, through the prop", () => {
+    const profileBio = practiceFrontendCandidates().find(
+      (candidate) => componentOf(candidate.source) === "ProfileBio",
+    );
+
+    expect(profileBio?.kind).toBe("xss");
+    expect(profileBio?.path.map((place) => place.file)).toEqual(
+      expect.arrayContaining(["src/profile-bio.tsx", "src/banner.tsx"]),
+    );
+  });
 });
