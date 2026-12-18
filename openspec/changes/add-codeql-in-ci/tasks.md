@@ -10,7 +10,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 ## 2. Comparing with a report from CI
 
 - [x] 2.1 Read a downloaded report for a scanned directory: refuse it unless it's for the directory's commit with nothing changed, and keep only results in that directory, with paths relative to it; verify with tests for each case
-- [ ] 2.2 Add `--codeql-report <file>` to `pnpm compare`, and document how to download the report; verify with a test on the practice app
+- [x] 2.2 Add `--codeql-report <file>` to `pnpm compare`, and document how to download the report; verify with a test on the practice app
 
 ## 3. Backend
 

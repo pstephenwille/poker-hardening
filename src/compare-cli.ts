@@ -1,3 +1,4 @@
+import { parseArgs } from "node:util";
 import { compare } from "./compare.ts";
 import { comparisonSummary } from "./compare-summary.ts";
 import { databaseUrl, openDatabase } from "./database/open-database.ts";
@@ -7,9 +8,17 @@ import { scanSummary } from "./scan-summary.ts";
 
 const RUNS_FOLDER = "runs";
 
-async function runComparison(directory: string | undefined): Promise<void> {
-  if (!directory) {
-    throw new Error("Usage: pnpm compare <directory>");
+const USAGE = "Usage: pnpm compare <directory> [--codeql-report <file>]";
+
+async function runComparison(commandArguments: string[]): Promise<void> {
+  const { positionals, values } = parseArgs({
+    args: commandArguments,
+    allowPositionals: true,
+    options: { "codeql-report": { type: "string" } },
+  });
+  const [directory] = positionals;
+  if (!directory || positionals.length > 1) {
+    throw new Error(USAGE);
   }
   const database = await openDatabase(databaseUrl(process.env));
   try {
@@ -19,6 +28,7 @@ async function runComparison(directory: string | undefined): Promise<void> {
       database,
       runsFolder: RUNS_FOLDER,
       approvals: readApprovals(APPROVALS_FILE),
+      codeqlReport: values["codeql-report"],
     });
     console.log(scanSummary(scanResult, directory));
     console.log("");
@@ -34,7 +44,7 @@ async function runComparison(directory: string | undefined): Promise<void> {
 }
 
 try {
-  await runComparison(process.argv[2]);
+  await runComparison(process.argv.slice(2));
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;

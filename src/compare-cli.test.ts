@@ -7,7 +7,9 @@ describe("The compare command", () => {
       encoding: "utf8",
     });
 
-    expect(stderr).toBe("Usage: pnpm compare <directory>\n");
+    expect(stderr).toBe(
+      "Usage: pnpm compare <directory> [--codeql-report <file>]\n",
+    );
     expect(status).toBe(1);
   });
 });

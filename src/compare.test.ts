@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { compare } from "./compare.ts";
@@ -7,6 +7,7 @@ import {
   claudeThatAnswers,
   JUDGED_A_FINDING,
 } from "./testing/claude-stand-in.ts";
+import { git } from "./testing/git-repository.ts";
 import { temporaryFolder } from "./testing/temporary-folder.ts";
 import { testDatabase } from "./testing/test-database.ts";
 
@@ -65,6 +66,82 @@ describe("When CodeQL isn't installed", () => {
         codeqlCommand: "codeql-that-is-not-installed",
       }),
     ).rejects.toThrow("CodeQL is not installed. Run scripts/install-codeql.sh");
+    expect(prompts).toEqual([]);
+    expect(existsSync(runsFolder) && readdirSync(runsFolder)).toEqual([]);
+  });
+});
+
+const OTHER_COMMIT = "0123456789abcdef0123456789abcdef01234567";
+
+/** CI analyzes the whole repo, so its paths start at the repo root. */
+function reportFromCi(commit: string, ...lines: number[]): string {
+  const results = lines.map((line) => ({
+    message: { text: "Untrusted URL redirection." },
+    locations: [
+      {
+        physicalLocation: {
+          artifactLocation: { uri: `${PRACTICE_APP}/src/app.ts` },
+          region: { startLine: line },
+        },
+      },
+    ],
+  }));
+  const report = {
+    version: "2.1.0",
+    runs: [
+      {
+        tool: { driver: { name: "CodeQL" } },
+        versionControlProvenance: [
+          {
+            repositoryUri: "https://github.com/pstephenwille/poker-hardening",
+            revisionId: commit,
+          },
+        ],
+        results,
+      },
+    ],
+  };
+  const path = join(temporaryFolder(), "codeql-report.sarif");
+  writeFileSync(path, JSON.stringify(report));
+  return path;
+}
+
+describe("Comparing the practice app with a CodeQL report downloaded from CI", () => {
+  test("uses the report instead of running CodeQL, and keeps a copy beside the scanner's report", async () => {
+    const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
+    const codeqlReport = reportFromCi(git(".", "rev-parse", "HEAD"), 16, 18);
+
+    const { comparison, codeqlReportPath, scanResult } = await compare({
+      directory: PRACTICE_APP,
+      askClaude,
+      database: await testDatabase(),
+      runsFolder: temporaryFolder(),
+      codeqlReport,
+      codeqlCommand: "codeql-that-is-not-installed",
+    });
+
+    expect(
+      comparison.map(({ line, whoReports }) => `${line} ${whoReports}`),
+    ).toEqual(["16 both", "18 both", "21 scanner", "25 scanner", "37 scanner"]);
+    expect(codeqlReportPath).toBe(join(scanResult.folder, "codeql.sarif"));
+    expect(readFileSync(codeqlReportPath, "utf8")).toBe(
+      readFileSync(codeqlReport, "utf8"),
+    );
+  });
+
+  test("stops before scanning when the report is for another commit", async () => {
+    const { askClaude, prompts } = claudeThatAnswers(JUDGED_A_FINDING);
+    const runsFolder = temporaryFolder();
+
+    await expect(
+      compare({
+        directory: PRACTICE_APP,
+        askClaude,
+        database: await testDatabase(),
+        runsFolder,
+        codeqlReport: reportFromCi(OTHER_COMMIT, 16),
+      }),
+    ).rejects.toThrow("The CodeQL report is for commit 0123456");
     expect(prompts).toEqual([]);
     expect(existsSync(runsFolder) && readdirSync(runsFolder)).toEqual([]);
   });

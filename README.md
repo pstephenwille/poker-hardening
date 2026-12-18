@@ -101,6 +101,24 @@ Out of the box, CodeQL reports nothing in either app, because it has no model of
 - `codeql/hono-models/` is a model pack: data that tells CodeQL that `c.req.query()` is a visitor's input and the first argument of `c.redirect()` is where the browser is sent. These are the scanner's own sources and sinks.
 - `codeql/queries/HonoOpenRedirect.ql` is CodeQL's own open-redirect query, with one addition: input declared in a model pack counts. As shipped, the query only takes input from frameworks built into CodeQL, such as Express.
 
+### CodeQL in CI
+
+The backend also runs CodeQL in CI, on every pull request and every push to `master`. Its workflow calls [`.github/workflows/codeql-reference.yml`](.github/workflows/codeql-reference.yml) in this repo. That workflow runs `pnpm analyze-with-codeql` on the whole backend repo with the Hono model, records the analyzed commit in the report, and uploads it to the backend's Security tab, under **Code scanning**. The backend calls it at `main`, so a change here changes what the backend's next run does.
+
+To compare the scanner with a report from CI instead of running CodeQL locally, check out the commit that CI analyzed, download the report and pass it to `pnpm compare`:
+
+```sh
+git -C ../backend-poker-timer switch master
+git -C ../backend-poker-timer pull
+gh run list -R pstephenwille/backend-poker-timer -w "CodeQL reference" -b master -L 1
+gh run download <run id> -R pstephenwille/backend-poker-timer -n codeql-report -D runs/from-ci
+pnpm compare ../backend-poker-timer/packages/api --codeql-report runs/from-ci/codeql-report.sarif
+```
+
+The comparison stops before scanning if the report is for a different commit, or if the scanned directory has uncommitted changes, because line numbers wouldn't match. Use runs from pushes to `master`: a pull request's run analyzes GitHub's merge of the pull request, a commit that isn't checked out on your machine.
+
+CI analyzes the whole repo, so the report's paths start at its root, like `packages/api/src/app.ts`. The comparison keeps only redirects inside the scanned directory.
+
 ### What the comparison showed
 
 With CodeQL 2.27.6 on 18 December 2026:
