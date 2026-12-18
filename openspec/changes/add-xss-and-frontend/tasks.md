@@ -11,7 +11,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 ## 2. Practice frontend
 
 - [x] 2.1 Load a codebase whose `tsconfig.json` only references other configs; verify with a test of a Vite-style config
-- [ ] 2.2 Add `practice-frontend/` with planted XSS, planted redirects and safe look-alikes, and its right answers by component and kind; verify that it typechecks, and with a test that lists its planted cases
+- [x] 2.2 Add `practice-frontend/` with planted XSS, planted redirects and safe look-alikes, and its right answers by component and kind; verify that it typechecks, and with a test that lists its planted cases
 
 ## 3. Browser sources and sinks
 

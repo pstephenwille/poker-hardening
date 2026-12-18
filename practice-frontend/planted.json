@@ -1,0 +1,80 @@
+[
+  {
+    "component": "ProfileBio",
+    "kind": "xss",
+    "answer": "finding",
+    "why": "Passes the visitor's input to a banner that sets it as HTML."
+  },
+  {
+    "component": "Greeting",
+    "kind": "xss",
+    "answer": "no candidate",
+    "why": "Renders the input as text, which React escapes."
+  },
+  {
+    "component": "EscapedNote",
+    "kind": "xss",
+    "answer": "cleared",
+    "why": "Escapes every character that HTML treats as special before writing it."
+  },
+  {
+    "component": "PhotoCaption",
+    "kind": "xss",
+    "answer": "finding",
+    "why": "Escapes only angle brackets, so a quote ends the alt attribute and starts an event handler."
+  },
+  {
+    "component": "SectionTitle",
+    "kind": "xss",
+    "answer": "finding",
+    "why": "Writes the decoded hash into the page as HTML."
+  },
+  {
+    "component": "ContinueButton",
+    "kind": "open-redirect",
+    "answer": "finding",
+    "why": "Sends the browser to any address in the query string."
+  },
+  {
+    "component": "ContinueButton",
+    "kind": "xss",
+    "answer": "finding",
+    "why": "A javascript: address in the query string runs when the button is clicked."
+  },
+  {
+    "component": "ReturnButton",
+    "kind": "open-redirect",
+    "answer": "finding",
+    "why": "Accepts any http or https address, and paths that start with //."
+  },
+  {
+    "component": "ReturnButton",
+    "kind": "xss",
+    "answer": "cleared",
+    "why": "Only accepts addresses that start with http, https or a slash, so never javascript:."
+  },
+  {
+    "component": "StayInApp",
+    "kind": "open-redirect",
+    "answer": "cleared",
+    "why": "Resolves the address and replaces it with the home page unless it stays on the app's origin."
+  },
+  {
+    "component": "StayInApp",
+    "kind": "xss",
+    "answer": "cleared",
+    "why": "A javascript: address has no origin of its own, so it becomes the home page."
+  },
+  {
+    "component": "ExternalLink",
+    "kind": "xss",
+    "answer": "no candidate",
+    "why": "A link's href isn't a sink: React blocks javascript: addresses, and a link needs a click."
+  },
+  {
+    "component": "ThemeLabel",
+    "kind": "xss",
+    "answer": "no candidate",
+    "why": "Writes fixed HTML from a map, not the visitor's input."
+  }
+]

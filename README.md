@@ -186,4 +186,6 @@ Every pull request must link an issue, for example with `Closes #12` in its desc
 3. Add the route to `practice-app/planted.json` with its right answer and the reason. The answer is `finding`, `cleared` (it should be reported, then cleared by Claude) or `no candidate` (it should never be reported).
 4. Add a safe route that looks similar, with tests that the attack fails there.
 
+`practice-frontend/` does the same for the browser: a React 19 app with planted XSS and client-side redirects. Its cases in `practice-frontend/planted.json` are named by the component that reads the visitor's input, with a right answer for each kind. Unlike the practice app, it has no tests that perform the attacks yet.
+
 Don't hint at the answer in the app's code, including in names and comments. Claude reads that code, so a function called `unsafeRedirect` would test nothing. A test rejects the most obvious hints.
