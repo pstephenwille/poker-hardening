@@ -70,6 +70,27 @@ const HTML_METHODS: HtmlMethod[] = [
 
 const RAW_HTML_ATTRIBUTE = "dangerouslySetInnerHTML";
 
+const NAVIGATION_METHODS: LibraryMember[] = [
+  { packageName: DOM, ownerName: "Location", memberName: "assign" },
+  { packageName: DOM, ownerName: "Location", memberName: "replace" },
+  { packageName: DOM, ownerName: "Window", memberName: "open" },
+];
+
+const NAVIGATION_PROPERTIES: LibraryMember[] = [
+  { packageName: DOM, ownerName: "Location", memberName: "href" },
+  { packageName: DOM, ownerName: "Window", memberName: "location" },
+];
+
+/** The global `location` is declared as a variable, not as a member of Window. */
+const isGlobalLocation = (target: Node) =>
+  Node.isIdentifier(target) &&
+  target.getText() === "location" &&
+  (target
+    .getSymbol()
+    ?.getDeclarations()
+    .some((declaration) => isInPackage(declaration, DOM)) ??
+    false);
+
 const REDIRECT: LibraryMember = {
   packageName: "hono",
   ownerName: "Context",
@@ -217,6 +238,37 @@ function rawHtmlInJsx(file: SourceFile): Node[] {
     });
 }
 
+function navigationAddresses(file: SourceFile): Node[] {
+  const calledWith = file
+    .getDescendantsOfKind(SyntaxKind.CallExpression)
+    .filter((call) =>
+      NAVIGATION_METHODS.some((method) => callsMethod(call, method)),
+    )
+    .flatMap((call) => call.getArguments().slice(0, 1));
+  const assigned = file
+    .getDescendantsOfKind(SyntaxKind.BinaryExpression)
+    .filter((assignment) => {
+      const target = assignment.getLeft();
+      return (
+        assignment.getOperatorToken().getKind() === SyntaxKind.EqualsToken &&
+        (isGlobalLocation(target) ||
+          NAVIGATION_PROPERTIES.some((property) =>
+            accessesMember(target, property),
+          ))
+      );
+    })
+    .map((assignment) => assignment.getRight());
+  return [...calledWith, ...assigned];
+}
+
+/** The address can be another site, an open redirect, or a javascript: URL, which runs a script. */
+function findNavigationSinks(file: SourceFile): Sink[] {
+  return navigationAddresses(file).flatMap((address): Sink[] => [
+    { node: address, kind: "open-redirect" },
+    { node: address, kind: "xss" },
+  ]);
+}
+
 function findHtmlSinks(file: SourceFile): Sink[] {
   return [
     ...assignedHtml(file),
@@ -226,7 +278,9 @@ function findHtmlSinks(file: SourceFile): Sink[] {
 }
 
 export function findSinks(file: SourceFile): Sink[] {
-  return [...findRedirects(file), ...findHtmlSinks(file)].sort(
-    (left, right) => left.node.getStart() - right.node.getStart(),
-  );
+  return [
+    ...findRedirects(file),
+    ...findNavigationSinks(file),
+    ...findHtmlSinks(file),
+  ].sort((left, right) => left.node.getStart() - right.node.getStart());
 }

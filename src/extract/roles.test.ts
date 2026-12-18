@@ -181,3 +181,51 @@ describe("HTML sinks are where the browser parses a value as HTML, and are of ki
     expect(findSinks(file)).toEqual([]);
   });
 });
+
+const sinkKindsAt = (file: ReturnType<typeof browserFile>) =>
+  findSinks(file).map((sink) => `${sink.node.getText()} ${sink.kind}`);
+
+describe("Browser navigation is a sink of both kinds, because the address can be another site or a javascript: URL", () => {
+  test.each(["assign", "replace"])(
+    "the address given to location.%s is a sink",
+    (method) => {
+      const file = browserFile(
+        `export const leave = (next: string) => window.location.${method}(next);`,
+      );
+
+      expect(sinkKindsAt(file)).toEqual(["next open-redirect", "next xss"]);
+    },
+  );
+
+  test("the address assigned to location.href is a sink", () => {
+    const file = browserFile(
+      "export const leave = (next: string) => { location.href = next; };",
+    );
+
+    expect(sinkKindsAt(file)).toEqual(["next open-redirect", "next xss"]);
+  });
+
+  test("the address assigned to window.location is a sink", () => {
+    const file = browserFile(
+      "export const leave = (next: string) => { window.location = next; };",
+    );
+
+    expect(sinkKindsAt(file)).toEqual(["next open-redirect", "next xss"]);
+  });
+
+  test("the address given to window.open is a sink, and the window's name isn't", () => {
+    const file = browserFile(
+      'export const help = (page: string) => window.open(page, "help");',
+    );
+
+    expect(sinkKindsAt(file)).toEqual(["page open-redirect", "page xss"]);
+  });
+
+  test("a link's href is not a sink, because React 19 blocks javascript: addresses and a link needs a click", () => {
+    const file = browserFile(
+      "export const Visit = ({ site }: { site: string }) => <a href={site}>Visit</a>;",
+    );
+
+    expect(findSinks(file)).toEqual([]);
+  });
+});
