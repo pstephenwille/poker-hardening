@@ -6,7 +6,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 - [x] 1.1 Run Postgres 18 with pgvector in Docker Compose on port 5433, and document how to start it; verify that `docker compose up -d` gives a database where `create extension vector` works
 - [x] 1.2 Give each test its own Postgres database, copied from a template in one Testcontainers container; verify with a test that two tests don't see each other's tables, locally and in CI
-- [ ] 1.3 Apply numbered SQL migrations in order, each once and in its own transaction, and add the first one with `verdicts`, `scans` and `scan_results`; verify with tests for a new database, a database that is up to date, a new migration and a migration that fails
+- [x] 1.3 Apply numbered SQL migrations in order, each once and in its own transaction, and add the first one with `verdicts`, `scans` and `scan_results`; verify with tests for a new database, a database that is up to date, a new migration and a migration that fails
 - [ ] 1.4 Connect to `POKER_HARDENING_DATABASE_URL`, defaulting to the Compose database, and stop with how to start it when it can't be reached; verify with a test against a port where nothing listens
 
 ## 2. Reuse verdicts
