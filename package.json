@@ -9,7 +9,7 @@
   "scripts": {
     "format": "biome check --write .",
     "check": "biome ci --error-on-warnings .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p practice-frontend/tsconfig.app.json",
     "test": "vitest run",
     "scan": "node src/cli.ts",
     "verify:planted": "node src/verify-planted.ts",

@@ -1,5 +1,6 @@
 packages:
   - practice-app
+  - practice-frontend
 minimumReleaseAgeExclude:
   - "@anthropic-ai/sdk@1.22.0"
 allowBuilds:
