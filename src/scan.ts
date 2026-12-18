@@ -1,15 +1,21 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type pg from "pg";
+import { commitOf } from "./commit-of.ts";
+import { recordScan } from "./database/scans.ts";
 import { extractFacts } from "./extract/extract-facts.ts";
 import { loadCodebase } from "./extract/load-codebase.ts";
-import type { AskClaude } from "./judge/ask-claude-code.ts";
+import { type AskClaude, JUDGE_MODEL } from "./judge/ask-claude-code.ts";
 import { collectEvidence } from "./judge/evidence.ts";
 import { judgeCandidate } from "./judge/judge-candidate.ts";
 import type { Judgment } from "./judge/request-judgment.ts";
 import { findCandidates } from "./query/find-candidates.ts";
 import { type JudgedCandidate, sarifReport } from "./report/sarif-report.ts";
-import { type Approval, checkApprovals } from "./sanitizers/approvals.ts";
+import {
+  type Approval,
+  checkApprovals,
+  codebaseName,
+} from "./sanitizers/approvals.ts";
 
 type Outcome = Judgment["outcome"];
 
@@ -22,8 +28,8 @@ export interface ScanResult {
 }
 
 /** Creating the folder fails if it exists, so a scan can never overwrite another. */
-function createScanFolder(runsFolder: string): string {
-  const timestamp = new Date().toISOString().replaceAll(":", "-");
+function createScanFolder(runsFolder: string, startedAt: Date): string {
+  const timestamp = startedAt.toISOString().replaceAll(":", "-");
   const folder = join(runsFolder, timestamp);
   mkdirSync(runsFolder, { recursive: true });
   mkdirSync(folder);
@@ -54,8 +60,9 @@ export async function scan({
   runsFolder,
   approvals = [],
 }: ScanRequest): Promise<ScanResult> {
+  const startedAt = new Date();
   const codebase = loadCodebase(directory);
-  const folder = createScanFolder(runsFolder);
+  const folder = createScanFolder(runsFolder, startedAt);
   const factsFolder = join(folder, "facts");
 
   const { recognized, lapsed } = checkApprovals(approvals, codebase, directory);
@@ -77,6 +84,14 @@ export async function scan({
     reportPath,
     `${JSON.stringify(sarifReport(judged), null, 2)}\n`,
   );
+  await recordScan(database, {
+    codebase: codebaseName(directory) ?? resolve(directory),
+    commit: commitOf(directory),
+    judgeModel: JUDGE_MODEL,
+    startedAt,
+    reportPath,
+    judged,
+  });
   return {
     folder,
     reportPath,
