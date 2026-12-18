@@ -36,27 +36,21 @@ function isInShownCode(
   );
 }
 
-/** Only a complete answer in the agreed form counts, so a gap is never read as "safe". */
-function judgmentFrom(response: ClaudeResponse, evidence: Evidence): Judgment {
-  if (response.stopReason === "refusal") {
-    return unjudged("Claude declined to judge it");
-  }
-  if (response.stopReason === "max_tokens") {
-    return unjudged("Claude's answer was cut off");
-  }
-  if (response.isError && response.subtype !== GAVE_UP_ON_FORMAT) {
-    throw new Error(
-      `Claude Code could not judge a candidate: ${response.message}`,
-    );
-  }
-  if (response.models.some((model) => model !== JUDGE_MODEL)) {
-    return unjudged(`Another model took part: ${response.models.join(", ")}`);
-  }
-  const answer = Answer.safeParse(response.answer);
-  if (!answer.success) {
-    return unjudged("Claude's answer did not have the expected form");
-  }
-  const { reasoning, severity, sanitizer } = answer.data;
+export interface JudgmentWithAnswer {
+  judgment: Judgment;
+  answer: Answer | null;
+}
+
+const unjudgedBecause = (reason: string): JudgmentWithAnswer => ({
+  judgment: unjudged(reason),
+  answer: null,
+});
+
+export function judgmentFromAnswer(
+  answer: Answer,
+  evidence: Evidence,
+): Judgment {
+  const { reasoning, severity, sanitizer } = answer;
   if (severity !== "none") {
     return { outcome: "finding", severity, reasoning };
   }
@@ -65,9 +59,40 @@ function judgmentFrom(response: ClaudeResponse, evidence: Evidence): Judgment {
   return { outcome: "cleared", reasoning, suggestedSanitizer };
 }
 
+/** Only a complete answer in the agreed form counts, so a gap is never read as "safe". */
+function checkedResponse(
+  response: ClaudeResponse,
+  evidence: Evidence,
+): JudgmentWithAnswer {
+  if (response.stopReason === "refusal") {
+    return unjudgedBecause("Claude declined to judge it");
+  }
+  if (response.stopReason === "max_tokens") {
+    return unjudgedBecause("Claude's answer was cut off");
+  }
+  if (response.isError && response.subtype !== GAVE_UP_ON_FORMAT) {
+    throw new Error(
+      `Claude Code could not judge a candidate: ${response.message}`,
+    );
+  }
+  if (response.models.some((model) => model !== JUDGE_MODEL)) {
+    return unjudgedBecause(
+      `Another model took part: ${response.models.join(", ")}`,
+    );
+  }
+  const parsed = Answer.safeParse(response.answer);
+  if (!parsed.success) {
+    return unjudgedBecause("Claude's answer did not have the expected form");
+  }
+  return {
+    judgment: judgmentFromAnswer(parsed.data, evidence),
+    answer: parsed.data,
+  };
+}
+
 export async function requestJudgment(
   evidence: Evidence,
   askClaude: AskClaude,
-): Promise<Judgment> {
-  return judgmentFrom(await askClaude(buildPrompt(evidence)), evidence);
+): Promise<JudgmentWithAnswer> {
+  return checkedResponse(await askClaude(buildPrompt(evidence)), evidence);
 }

@@ -42,3 +42,7 @@ export function emptyTestDatabase(): Promise<pg.Pool> {
 export function emptyTestDatabaseUrl(): Promise<string> {
   return urlOfCopy(EMPTY_TEMPLATE);
 }
+
+export function testDatabaseUrl(): Promise<string> {
+  return urlOfCopy(MIGRATED_TEMPLATE);
+}

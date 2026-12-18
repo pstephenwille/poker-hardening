@@ -1,10 +1,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type pg from "pg";
 import { extractFacts } from "./extract/extract-facts.ts";
 import { loadCodebase } from "./extract/load-codebase.ts";
 import type { AskClaude } from "./judge/ask-claude-code.ts";
 import { collectEvidence } from "./judge/evidence.ts";
-import { type Judgment, requestJudgment } from "./judge/request-judgment.ts";
+import { judgeCandidate } from "./judge/judge-candidate.ts";
+import type { Judgment } from "./judge/request-judgment.ts";
 import { findCandidates } from "./query/find-candidates.ts";
 import { type JudgedCandidate, sarifReport } from "./report/sarif-report.ts";
 import { type Approval, checkApprovals } from "./sanitizers/approvals.ts";
@@ -36,13 +38,22 @@ function countOutcomes(judged: JudgedCandidate[]): Record<Outcome, number> {
   return counts;
 }
 
+export interface ScanRequest {
+  directory: string;
+  askClaude: AskClaude;
+  database: pg.Pool;
+  runsFolder: string;
+  approvals?: Approval[];
+}
+
 /** Candidates are judged one at a time, because each one starts its own Claude Code. */
-export async function scan(
-  directory: string,
-  askClaude: AskClaude,
-  runsFolder: string,
-  approvals: Approval[] = [],
-): Promise<ScanResult> {
+export async function scan({
+  directory,
+  askClaude,
+  database,
+  runsFolder,
+  approvals = [],
+}: ScanRequest): Promise<ScanResult> {
   const codebase = loadCodebase(directory);
   const folder = createScanFolder(runsFolder);
   const factsFolder = join(folder, "facts");
@@ -53,7 +64,7 @@ export async function scan(
   const judged: JudgedCandidate[] = [];
   for (const candidate of candidates) {
     const evidence = collectEvidence(candidate, codebase, directory);
-    const judgment = await requestJudgment(evidence, askClaude);
+    const judgment = await judgeCandidate(evidence, askClaude, database);
     judged.push({ evidence, judgment });
   }
 

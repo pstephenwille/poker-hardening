@@ -12,8 +12,8 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 ## 2. Reuse verdicts
 
 - [x] 2.1 Fingerprint the question asked of Claude; verify with tests that the same evidence gives the same fingerprint, and that changed code, a moved line, another model and other instructions each give a different one
-- [ ] 2.2 Store answers that passed the checks under their question's fingerprint, and turn a stored answer into a judgment with the same checks as a new one; verify with tests that declined, cut-off and malformed answers are not stored
-- [ ] 2.3 Reuse a stored verdict instead of asking Claude, mark it as reused in the report and count reuses in the output, and connect `pnpm scan` to the database; verify with tests for an unchanged candidate, a changed one, one that was unjudged and a database that isn't running
+- [x] 2.2 Store answers that passed the checks under their question's fingerprint, and connect `pnpm scan` to the database; verify with tests that declined, cut-off and malformed answers are not stored, and that the scan command stops when the database isn't running
+- [ ] 2.3 Reuse a stored verdict instead of asking Claude, turning the stored answer into a judgment with the same checks as a new one, mark it as reused in the report and count reuses in the output; verify with tests for an unchanged candidate, a changed one and one that was unjudged
 
 ## 3. Scan history
 

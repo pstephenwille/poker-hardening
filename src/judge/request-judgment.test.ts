@@ -12,8 +12,11 @@ import { requestJudgment } from "./request-judgment.ts";
 
 const evidence = exampleEvidence();
 
-const judgmentAfter = (response: ClaudeResponse) =>
-  requestJudgment(evidence, claudeThatAnswers(response).askClaude);
+async function judgmentAfter(response: ClaudeResponse) {
+  const { askClaude } = claudeThatAnswers(response);
+  const { judgment } = await requestJudgment(evidence, askClaude);
+  return judgment;
+}
 
 describe("When Claude judges a candidate", () => {
   test("a severity means it is a vulnerability", async () => {

@@ -4,7 +4,7 @@ Finds security weaknesses in the poker-timer apps and, over time, fixes them. It
 
 ## Scanning
 
-Needs [Claude Code](https://claude.com/claude-code), installed and signed in. Each candidate is sent to Claude to be judged, which counts toward your plan. The scanned app's dependencies must be installed.
+Needs [Claude Code](https://claude.com/claude-code), installed and signed in, and the database running (see [Development](#development)). Each candidate is sent to Claude to be judged, which counts toward your plan. The scanned app's dependencies must be installed.
 
 ```sh
 pnpm scan ../backend-poker-timer/packages/api
