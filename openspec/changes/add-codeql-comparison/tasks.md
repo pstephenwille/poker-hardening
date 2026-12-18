@@ -10,7 +10,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 ## 2. Comparison
 
-- [ ] 2.1 Match the scanner's results with CodeQL's by the redirect's file and line; verify with tests for a redirect both report, one only the scanner reports, one only CodeQL reports and one that only CodeQL reports while the scanner cleared it
+- [x] 2.1 Match the scanner's results with CodeQL's by the redirect's file and line; verify with tests for a redirect both report, one only the scanner reports, one only CodeQL reports and one that only CodeQL reports while the scanner cleared it
 - [ ] 2.2 Add `pnpm compare <directory>`, which scans, runs CodeQL, prints the comparison and saves it; verify with a test on the practice app and with a missing CodeQL
 
 ## 3. Results
