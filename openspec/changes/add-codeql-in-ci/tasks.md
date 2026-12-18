@@ -4,7 +4,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 ## 1. CodeQL in CI
 
-- [ ] 1.1 Add `pnpm analyze-with-codeql <directory> <folder>`, which runs CodeQL and prints where its report is; verify with a test of its usage message and by running it on the practice app
+- [x] 1.1 Add `pnpm analyze-with-codeql <directory> <folder>`, which runs CodeQL and prints where its report is; verify with a test of its usage message and by running it on the practice app
 - [ ] 1.2 Add a reusable workflow that runs it on the calling repo, adds the analyzed commit to the report, uploads the report to code scanning and keeps it as an artifact; verify that the workflow file is valid
 
 ## 2. Comparing with a report from CI
