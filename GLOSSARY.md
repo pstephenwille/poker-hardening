@@ -14,6 +14,10 @@ _Avoid_: Input, entry point
 A place where data lands and has a consequence that an attacker who controls the data could abuse, such as a redirect, a raw SQL query or rendered HTML.
 _Avoid_: Dangerous call, hotspot
 
+**Sink kind**:
+The harm a sink can do with an attacker's data: an open redirect, which sends the browser to another site, or cross-site scripting (XSS), which runs a script in the app. One sink can be of several kinds, like a browser navigation, which can do both.
+_Avoid_: Vulnerability type, category
+
 **Sanitizer**:
 Code on the path between a source and a sink that makes the data safe for that sink, such as validation, escaping or an allowlist.
 _Avoid_: Guard, filter, validator

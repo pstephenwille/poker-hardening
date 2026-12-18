@@ -24,4 +24,4 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 ## 4. The real frontend
 
 - [x] 4.1 Run CodeQL's client-side XSS and redirect queries in the comparison, and match by kind; verify with a test on the practice frontend
-- [ ] 4.2 Scan and compare the real frontend, and record the results and why they differ in `README.md`; verify by running both for real
+- [x] 4.2 Scan and compare the real frontend, and record the results and why they differ in `README.md`; verify by running both for real
