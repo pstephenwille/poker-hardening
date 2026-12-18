@@ -1,0 +1,30 @@
+extensions:
+  - addsTo:
+      pack: codeql/javascript-all
+      extensible: typeModel
+    data:
+      - ["hono.Hono", "hono", "Member[Hono].Instance"]
+      - [
+          "hono.Hono",
+          "hono.Hono",
+          "Member[get,post,put,patch,delete,all,on,use,route,basePath].ReturnValue",
+        ]
+      - [
+          "hono.Context",
+          "hono.Hono",
+          "Member[get,post,put,patch,delete,all,use].Argument[1..].Parameter[0]",
+        ]
+  - addsTo:
+      pack: codeql/javascript-all
+      extensible: sourceModel
+    data:
+      - [
+          "hono.Context",
+          "Member[req].Member[query,queries].ReturnValue",
+          "remote",
+        ]
+  - addsTo:
+      pack: codeql/javascript-all
+      extensible: sinkModel
+    data:
+      - ["hono.Context", "Member[redirect].Argument[0]", "url-redirection"]
