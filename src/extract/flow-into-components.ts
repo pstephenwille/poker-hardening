@@ -58,8 +58,15 @@ export function findFlowsIntoComponents(file: SourceFile): Flow[] {
         return [];
       }
       const propName = attribute.getNameNode().getText();
+      const element = attribute.getParentOrThrow().getParentOrThrow();
       return componentsRenderedBy(attribute)
         .flatMap((component) => propsReceiving(component, propName))
-        .map((prop) => ({ from: value, to: prop }));
+        .map(
+          (prop): Flow => ({
+            from: value,
+            to: prop,
+            call: { site: element, direction: "into" },
+          }),
+        );
     });
 }

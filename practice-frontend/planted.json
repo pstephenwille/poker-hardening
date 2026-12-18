@@ -88,5 +88,17 @@
     "kind": "xss",
     "answer": "no candidate",
     "why": "Writes fixed HTML from a map, not the visitor's input."
+  },
+  {
+    "component": "SearchSummary",
+    "kind": "open-redirect",
+    "answer": "no candidate",
+    "why": "Shares a helper with a navigation, but its input only comes back to its own call, which renders text."
+  },
+  {
+    "component": "SearchSummary",
+    "kind": "xss",
+    "answer": "no candidate",
+    "why": "Renders the input as text, and the navigation that shares its helper only gets a fixed address."
   }
 ]

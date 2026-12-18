@@ -1,13 +1,19 @@
 // A visitor's input reaches a sink. The sink's kind says what harm it can do:
 // open-redirect (CWE-601) or xss (CWE-79).
+//
+// Calls are context-sensitive: a value that goes into a function at one call comes
+// back out only at that call. A value that starts inside a function can return to
+// every caller, because nothing passed it in.
 
 .decl flow(from: symbol, to: symbol)
+.decl callArgument(site: symbol, argument: symbol, parameter: symbol)
+.decl callResult(site: symbol, returned: symbol, result: symbol)
 .decl source(place: symbol)
 .decl sink(place: symbol, kind: symbol)
 .decl cookieWrite(name: symbol, place: symbol)
 .decl cookieRead(name: symbol, place: symbol)
 .decl recognizedSanitizer(place: symbol, kind: symbol)
-.input flow, source, sink, cookieWrite, cookieRead, recognizedSanitizer
+.input flow, callArgument, callResult, source, sink, cookieWrite, cookieRead, recognizedSanitizer
 
 .decl movesTo(from: symbol, to: symbol)
 movesTo(from, to) :- flow(from, to).
@@ -18,16 +24,55 @@ movesTo(written, read) :- cookieWrite(_, written), cookieRead("*", read).
 .decl sinkKind(kind: symbol)
 sinkKind(kind) :- sink(_, kind).
 
-.decl reachedFrom(source: symbol, place: symbol, kind: symbol)
-reachedFrom(source, source, kind) :- source(source), sinkKind(kind).
-reachedFrom(source, next, kind) :-
-    reachedFrom(source, place, kind),
+// Where reach within one function starts: a source, a parameter that a value
+// enters, or the result of a call that a value returned to without being passed in.
+.decl start(place: symbol, kind: symbol)
+
+// What a start reaches without leaving its function. A call it passes a value to
+// returns that value only at the same call.
+.decl sameLevel(start: symbol, place: symbol, kind: symbol)
+sameLevel(place, place, kind) :- start(place, kind).
+sameLevel(begin, next, kind) :-
+    sameLevel(begin, place, kind),
     movesTo(place, next),
     !recognizedSanitizer(next, kind).
+sameLevel(begin, result, kind) :-
+    sameLevel(begin, argument, kind),
+    callArgument(site, argument, parameter),
+    sameLevel(parameter, returned, kind),
+    callResult(site, returned, result),
+    !recognizedSanitizer(result, kind).
+start(parameter, kind) :- sameLevel(_, argument, kind), callArgument(_, argument, parameter).
+
+// Reached from a source while it can still return to any caller.
+.decl escapes(source: symbol, place: symbol, kind: symbol)
+start(source, kind) :- source(source), sinkKind(kind).
+escapes(source, place, kind) :- source(source), sinkKind(kind), sameLevel(source, place, kind).
+escapes(source, result, kind) :-
+    escapes(source, returned, kind),
+    callResult(_, returned, result),
+    !recognizedSanitizer(result, kind).
+start(place, kind) :- escapes(_, place, kind).
+escapes(source, place, kind) :- escapes(source, begin, kind), sameLevel(begin, place, kind).
+
+// Reached inside a function that a value was passed into and hasn't returned from.
+.decl entered(source: symbol, place: symbol, kind: symbol)
+entered(source, parameter, kind) :- escapes(source, argument, kind), callArgument(_, argument, parameter).
+entered(source, parameter, kind) :- entered(source, argument, kind), callArgument(_, argument, parameter).
+entered(source, place, kind) :- entered(source, parameter, kind), sameLevel(parameter, place, kind).
+
+.decl reachedFrom(source: symbol, place: symbol, kind: symbol)
+reachedFrom(source, place, kind) :- escapes(source, place, kind).
+reachedFrom(source, place, kind) :- entered(source, place, kind).
+
+.decl step(from: symbol, to: symbol)
+step(from, to) :- movesTo(from, to).
+step(argument, parameter) :- callArgument(_, argument, parameter).
+step(returned, result) :- callResult(_, returned, result).
 
 .decl leadsTo(place: symbol, sink: symbol, kind: symbol)
 leadsTo(sink, sink, kind) :- sink(sink, kind).
-leadsTo(place, sink, kind) :- movesTo(place, next), leadsTo(next, sink, kind).
+leadsTo(place, sink, kind) :- step(place, next), leadsTo(next, sink, kind).
 
 .decl candidate(source: symbol, sink: symbol, kind: symbol)
 .output candidate
@@ -38,6 +83,6 @@ candidate(source, sink, kind) :- reachedFrom(source, sink, kind), sink(sink, kin
 candidateStep(source, sink, kind, from, to) :-
     candidate(source, sink, kind),
     reachedFrom(source, from, kind),
-    movesTo(from, to),
+    step(from, to),
     reachedFrom(source, to, kind),
     leadsTo(to, sink, kind).

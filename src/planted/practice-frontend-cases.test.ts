@@ -46,6 +46,7 @@ describe("The cases planted in the practice frontend", () => {
     expect([...answers].sort()).toEqual([
       "open-redirect cleared",
       "open-redirect finding",
+      "open-redirect no candidate",
       "xss cleared",
       "xss finding",
       "xss no candidate",

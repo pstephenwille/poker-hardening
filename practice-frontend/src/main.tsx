@@ -8,7 +8,9 @@ import { PhotoCaption } from "./photo-caption.tsx";
 import { ProfileBio } from "./profile-bio.tsx";
 import { ResumeReading } from "./resume-reading.tsx";
 import { ReturnButton } from "./return-button.tsx";
+import { SearchSummary } from "./search-summary.tsx";
 import { SectionTitle } from "./section-title.tsx";
+import { SignOutButton } from "./sign-out-button.tsx";
 import { StayInApp } from "./stay-in-app.tsx";
 import { ThemeLabel } from "./theme-label.tsx";
 
@@ -24,6 +26,8 @@ const router = createBrowserRouter([
   { path: "/resume", element: <ResumeReading /> },
   { path: "/links", element: <ExternalLink /> },
   { path: "/theme", element: <ThemeLabel /> },
+  { path: "/search", element: <SearchSummary /> },
+  { path: "/sign-out", element: <SignOutButton /> },
 ]);
 
 const page = document.getElementById("root");
