@@ -6,6 +6,7 @@ import { ExternalLink } from "./external-link.tsx";
 import { Greeting } from "./greeting.tsx";
 import { PhotoCaption } from "./photo-caption.tsx";
 import { ProfileBio } from "./profile-bio.tsx";
+import { ResumeReading } from "./resume-reading.tsx";
 import { ReturnButton } from "./return-button.tsx";
 import { SectionTitle } from "./section-title.tsx";
 import { StayInApp } from "./stay-in-app.tsx";
@@ -20,6 +21,7 @@ const router = createBrowserRouter([
   { path: "/continue", element: <ContinueButton /> },
   { path: "/return/:destination", element: <ReturnButton /> },
   { path: "/stay", element: <StayInApp /> },
+  { path: "/resume", element: <ResumeReading /> },
   { path: "/links", element: <ExternalLink /> },
   { path: "/theme", element: <ThemeLabel /> },
 ]);

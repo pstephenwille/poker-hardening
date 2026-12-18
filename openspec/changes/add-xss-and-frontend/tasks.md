@@ -19,7 +19,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 - [x] 3.2 Find HTML sinks of kind `xss`; verify with tests on the practice frontend, including text rendered as a JSX child, which is not a candidate
 - [x] 3.3 Find browser navigation as sinks of both kinds, and not JSX `href`; verify with tests on the practice frontend
 - [x] 3.4 Follow values from JSX attributes into component props; verify with tests of destructured props and a props object
-- [ ] 3.5 Check both practice apps in `pnpm verify:planted`; verify by running it with Claude
+- [x] 3.5 Check both practice apps in `pnpm verify:planted`; verify by running it with Claude
 
 ## 4. The real frontend
 

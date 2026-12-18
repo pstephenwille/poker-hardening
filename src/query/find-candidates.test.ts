@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { componentOf } from "../planted/practice-frontend-cases.ts";
+import {
+  componentOf,
+  PLANTED_IN_FRONTEND,
+} from "../planted/practice-frontend-cases.ts";
 import { routeOf, routesAnswered } from "../planted/right-answers.ts";
 import { practiceAppCandidates } from "../testing/practice-app.ts";
 import { practiceFrontendCandidates } from "../testing/practice-frontend.ts";
@@ -118,5 +121,17 @@ describe("The candidates found in the practice frontend", () => {
     expect(profileBio?.path.map((place) => place.file)).toEqual(
       expect.arrayContaining(["src/profile-bio.tsx", "src/banner.tsx"]),
     );
+  });
+  test("the practice frontend has exactly the planted candidates", () => {
+    const cases = new Set(
+      practiceFrontendCandidates().map(
+        (candidate) => `${componentOf(candidate.source)} ${candidate.kind}`,
+      ),
+    );
+    const planted = PLANTED_IN_FRONTEND.filter(({ answer }) =>
+      ["finding", "cleared"].includes(answer),
+    ).map(({ component, kind }) => `${component} ${kind}`);
+
+    expect([...cases].sort()).toEqual(planted.sort());
   });
 });
