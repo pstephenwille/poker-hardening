@@ -52,6 +52,14 @@ _Avoid_: Skipped, cleared, unknown
 A candidate whose verdict is that it is a vulnerability.
 _Avoid_: Alert, issue, problem
 
+**Scan**:
+One pass of the pipeline over a target at one commit, from extracting facts to the report.
+_Avoid_: Run, job, analysis
+
+**Reused verdict**:
+A verdict from an earlier scan, applied again because the judge would have been asked exactly the same question.
+_Avoid_: Cached result, stale verdict
+
 **Reference analyzer**:
 An established external analyzer (CodeQL) run on the same commit, whose findings are compared with this pipeline's to show what it misses or adds.
 _Avoid_: Oracle, benchmark, ground truth
