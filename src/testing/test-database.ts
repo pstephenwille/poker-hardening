@@ -19,12 +19,13 @@ async function copyTemplate(postgresUrl: string, template: string) {
   return name;
 }
 
-async function databaseCopiedFrom(template: string): Promise<pg.Pool> {
+async function urlOfCopy(template: string): Promise<string> {
   const postgresUrl = inject("postgresUrl");
-  const name = await copyTemplate(postgresUrl, template);
-  const database = new pg.Pool({
-    connectionString: urlOfDatabase(postgresUrl, name),
-  });
+  return urlOfDatabase(postgresUrl, await copyTemplate(postgresUrl, template));
+}
+
+async function databaseCopiedFrom(template: string): Promise<pg.Pool> {
+  const database = new pg.Pool({ connectionString: await urlOfCopy(template) });
   onTestFinished(() => database.end());
   return database;
 }
@@ -36,4 +37,8 @@ export function testDatabase(): Promise<pg.Pool> {
 
 export function emptyTestDatabase(): Promise<pg.Pool> {
   return databaseCopiedFrom(EMPTY_TEMPLATE);
+}
+
+export function emptyTestDatabaseUrl(): Promise<string> {
+  return urlOfCopy(EMPTY_TEMPLATE);
 }
