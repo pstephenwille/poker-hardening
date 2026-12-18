@@ -8,6 +8,7 @@ Needs [Claude Code](https://claude.com/claude-code), installed and signed in, an
 
 ```sh
 pnpm scan ../backend-poker-timer/packages/api
+pnpm scan ../frontend-poker-timer
 ```
 
 This prints how many candidates ended up in each group:
@@ -18,7 +19,7 @@ This prints how many candidates ended up in each group:
 
 It then says how many verdicts were reused from earlier scans, and which findings are new or gone since the previous scan of the same codebase.
 
-**"Findings: 0" doesn't mean that an app is safe.** The scanner only looks for open redirects that start from the query string.
+**"Findings: 0" doesn't mean that an app is safe.** The scanner only looks for two kinds of vulnerability: open redirects, and cross-site scripting (XSS) in the browser. It only follows input from the page's URL, not from API responses.
 
 ### What a scan remembers
 
@@ -139,6 +140,29 @@ With CodeQL 2.27.6 on 18 December 2026:
 CodeQL found nothing that the scanner missed. Where both say a redirect is safe, CodeQL says so only because it lost track of the value, not because it checked the code that protects it. The open redirect fixed in the backend's PR #47 was found only by the scanner.
 
 The URL parsing gap was checked with four variants of a redirect through `new URL()` and `URL.parse()`, reading `pathname`, `href` or both `pathname` and `search`. CodeQL reported none of them, and did report the same input passed through a template string.
+
+### What the frontend comparison showed
+
+With CodeQL 2.27.6, its own client-side queries and the React Router model, on 18 December 2026:
+
+| Code                      | Sink                                              | Kind          | Scanner      | CodeQL       | Why they differ                                                                                                 |
+| ------------------------- | ------------------------------------------------- | ------------- | ------------ | ------------ | --------------------------------------------------------------------------------------------------------------- |
+| Practice frontend         | `ProfileBio`, through `Banner`                    | xss           | finding      | reported     |                                                                                                                 |
+|                           | `PhotoCaption`                                    | xss           | finding      | reported     |                                                                                                                 |
+|                           | `SectionTitle`                                    | xss           | finding      | reported     |                                                                                                                 |
+|                           | `ContinueButton`                                  | both          | finding      | reported     |                                                                                                                 |
+|                           | `ReturnButton`                                    | open-redirect | finding      | reported     |                                                                                                                 |
+|                           | `ReturnButton`                                    | xss           | cleared      | reported     | Only `http`, `https` or a slash gets through. CodeQL doesn't treat the regular expression check as a sanitizer  |
+|                           | `ExternalLink`'s `href`                           | both          | no candidate | reported     | React 19 blocks `javascript:` in `href`, and a link needs a click. CodeQL treats `href` as a sink of both kinds |
+|                           | `ResumeReading`                                   | open-redirect | finding      | not reported | CodeQL loses the value at `new URL()`, as in the backend                                                        |
+|                           | `EscapedNote`, `StayInApp`, `ResumeReading`'s XSS |               | cleared      | not reported | They agree                                                                                                      |
+| Real frontend (`16cb296`) | `leaveApp`'s `location.assign`                    | both          | cleared      | not reported | They agree, for different reasons. See below                                                                    |
+
+Without the React Router model, CodeQL reported only `PhotoCaption` and `SectionTitle`, the two cases that read `location` directly. Like Hono, React Router needs a model before CodeQL sees its input.
+
+In the real frontend, the scanner's four candidates were false alarms, and Claude cleared each one. A route parameter and the `?playedOn=` value go into tournament requests. Their responses go through the shared helper `parseLeniently`, and so does the sign-out response, whose `signOutUrl` is where `leaveApp` sends the browser. The scanner follows a value into a function and out to every caller of that function, so it joined the two flows. CodeQL matches each call with its own return. That's called context sensitivity, and it's why CodeQL reports nothing here. Claude found the same thing from the code: "the analyzer joined two separate calls to the shared helper parseLeniently".
+
+A planted case taught something too. The code that is now `ResumeReading` was first planted as the safe `StayInApp`, and Claude called it a finding. Claude was right: `/.//evil.example` passes the origin check, then leaves the app as `//evil.example`. That's the same dot-segment trick as the backend's sign-in bug.
 
 ## Development
 
