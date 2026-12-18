@@ -57,3 +57,13 @@ describe("The fingerprint of a question for the judge", () => {
     );
   });
 });
+
+/** Stored verdicts are found by this fingerprint, so changing the open redirect question would make the judge ask again. */
+const OPEN_REDIRECT_FINGERPRINT_BEFORE_XSS =
+  "ca006765cc7240f5769c35b93e46f0e1d8401b12c3b489468965843021239bb1";
+
+describe("The fingerprint of an open redirect question, after XSS was added", () => {
+  test("is the same as before, so stored verdicts are still reused", () => {
+    expect(original).toBe(OPEN_REDIRECT_FINGERPRINT_BEFORE_XSS);
+  });
+});

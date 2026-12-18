@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import planted from "../../practice-app/planted.json" with { type: "json" };
 import { routesAnswered } from "../planted/right-answers.ts";
+import { exampleEvidence } from "../testing/example-evidence.ts";
 import { practiceAppEvidence } from "../testing/practice-app.ts";
+import type { Evidence } from "./evidence.ts";
 import { buildPrompt } from "./prompt.ts";
 
 describe("What Claude is shown about a candidate", () => {
@@ -56,4 +58,45 @@ describe("What Claude is shown about a candidate", () => {
       expect(question).not.toMatch(/planted|practice/i);
     },
   );
+});
+
+function asXss(evidence: Evidence): Evidence {
+  return { ...evidence, candidate: { ...evidence.candidate, kind: "xss" } };
+}
+
+describe("What Claude is asked about each kind of candidate", () => {
+  describe("an open redirect", () => {
+    test("asks whether some input sends the browser to another site", () => {
+      const { instructions, question } = buildPrompt(exampleEvidence());
+
+      expect(instructions).toMatch(
+        /^You review code for open redirects \(CWE-601\)/,
+      );
+      expect(question).toContain(
+        "## Path from the query string to the redirect",
+      );
+    });
+  });
+
+  describe("an XSS candidate", () => {
+    test("asks whether some input makes the browser run an attacker's script", () => {
+      const { instructions, question } = buildPrompt(asXss(exampleEvidence()));
+
+      expect(instructions).toMatch(
+        /^You review code for cross-site scripting \(CWE-79\)/,
+      );
+      expect(instructions).toContain("a javascript: URL runs a script");
+      expect(question).toContain(
+        "## Path from the page's URL to where the browser uses it",
+      );
+    });
+
+    test("leaves redirects to another site to the open redirect question", () => {
+      const { instructions } = buildPrompt(asXss(exampleEvidence()));
+
+      expect(instructions).toContain(
+        "Sending the browser to another site is not cross-site scripting.",
+      );
+    });
+  });
 });
