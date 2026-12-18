@@ -60,3 +60,10 @@ The system SHALL compare the scanner's results with a CodeQL report from CI when
 #### Scenario: The report doesn't say which commit
 - **WHEN** a comparison is given a report that doesn't name a commit
 - **THEN** it stops before scanning, and says that the report must come from the workflow
+
+### Requirement: Compare client-side results
+The system SHALL also run CodeQL's own queries for client-side XSS and client-side redirects, and match results by kind as well as by file and line.
+
+#### Scenario: A navigation that both report
+- **WHEN** the scanner has an `xss` finding and an `open-redirect` finding at one `location.assign`, and CodeQL reports both
+- **THEN** the comparison lists that line twice, once for each kind, each as reported by both
