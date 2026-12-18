@@ -64,8 +64,12 @@ export async function scan({
   const judged: JudgedCandidate[] = [];
   for (const candidate of candidates) {
     const evidence = collectEvidence(candidate, codebase, directory);
-    const judgment = await judgeCandidate(evidence, askClaude, database);
-    judged.push({ evidence, judgment });
+    const { judgment, isReused } = await judgeCandidate(
+      evidence,
+      askClaude,
+      database,
+    );
+    judged.push({ evidence, judgment, isReused });
   }
 
   const reportPath = join(folder, "report.sarif");

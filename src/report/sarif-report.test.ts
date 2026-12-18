@@ -6,7 +6,11 @@ import { sarifReport } from "./sarif-report.ts";
 
 const reportOn = (...judgments: Judgment[]) =>
   sarifReport(
-    judgments.map((judgment) => ({ evidence: exampleEvidence(), judgment })),
+    judgments.map((judgment) => ({
+      evidence: exampleEvidence(),
+      judgment,
+      isReused: false,
+    })),
   );
 
 const resultsFor = (...judgments: Judgment[]) =>
@@ -94,6 +98,30 @@ describe("Each judgment is reported in SARIF's own terms", () => {
         },
       },
     ]);
+  });
+});
+
+describe("A verdict from an earlier scan", () => {
+  test("is marked as reused, next to the judgment's own properties", () => {
+    const report = sarifReport([
+      {
+        evidence: exampleEvidence(),
+        judgment: finding("high"),
+        isReused: true,
+      },
+    ]);
+
+    expect(report.runs[0]?.results?.[0]?.properties).toEqual({
+      severity: "high",
+      verdictReused: true,
+    });
+    expect(sarifProblems(report)).toEqual([]);
+  });
+
+  test("is not marked when Claude was asked in this scan", () => {
+    const [result] = resultsFor(finding("high")) ?? [];
+
+    expect(result?.properties).toEqual({ severity: "high" });
   });
 });
 

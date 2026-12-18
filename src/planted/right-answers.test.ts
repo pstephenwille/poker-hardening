@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Judgment } from "../judge/request-judgment.ts";
+import type { JudgedCandidate } from "../report/sarif-report.ts";
 import { practiceAppEvidence } from "../testing/practice-app.ts";
 import { compareWithRightAnswers, routesAnswered } from "./right-answers.ts";
 
@@ -15,12 +16,13 @@ const cleared: Judgment = {
 };
 const unjudged: Judgment = { outcome: "unjudged", reason: "" };
 
-const judge = (route: string, judgment: Judgment) => ({
+const judge = (route: string, judgment: Judgment): JudgedCandidate => ({
   evidence: practiceAppEvidence(route),
   judgment,
+  isReused: false,
 });
 
-const routesWithWrongAnswers = (judged: ReturnType<typeof judge>[]) =>
+const routesWithWrongAnswers = (judged: JudgedCandidate[]) =>
   compareWithRightAnswers(judged)
     .filter(({ rightAnswer, scanAnswer }) => rightAnswer !== scanAnswer)
     .map(({ route }) => route);

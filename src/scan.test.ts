@@ -9,7 +9,7 @@ import {
   codeFingerprintOf,
   findFunctionNamed,
 } from "./sanitizers/named-function.ts";
-import { scan } from "./scan.ts";
+import { type ScanRequest, scan } from "./scan.ts";
 import {
   claudeThatAnswers,
   DECLINED,
@@ -25,11 +25,15 @@ const PLANTED_CANDIDATES = 5;
 async function scanWith(
   directory: string,
   askClaude: AskClaude,
-  runsFolder = temporaryFolder(),
-  approvals: Approval[] = [],
+  options: Partial<ScanRequest> = {},
 ) {
-  const database = await testDatabase();
-  return scan({ directory, askClaude, database, runsFolder, approvals });
+  return scan({
+    directory,
+    askClaude,
+    database: options.database ?? (await testDatabase()),
+    runsFolder: options.runsFolder ?? temporaryFolder(),
+    ...(options.approvals && { approvals: options.approvals }),
+  });
 }
 
 function filesIn(folder: string): Map<string, string> {
@@ -44,7 +48,7 @@ describe("Scanning the practice app", () => {
   test("counts each candidate by its judgment", async () => {
     const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
 
-    const result = await scanWith(PRACTICE_APP, askClaude, temporaryFolder());
+    const result = await scanWith(PRACTICE_APP, askClaude);
 
     expect(result.counts).toEqual({
       finding: PLANTED_CANDIDATES,
@@ -56,11 +60,7 @@ describe("Scanning the practice app", () => {
   test("keeps the facts, the query results and a valid report together", async () => {
     const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
 
-    const { folder, reportPath } = await scanWith(
-      PRACTICE_APP,
-      askClaude,
-      temporaryFolder(),
-    );
+    const { folder, reportPath } = await scanWith(PRACTICE_APP, askClaude);
 
     expect(readdirSync(folder).sort()).toEqual([
       "facts",
@@ -76,7 +76,7 @@ describe("Scanning the practice app", () => {
     const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
     const before = filesIn(PRACTICE_APP);
 
-    await scanWith(PRACTICE_APP, askClaude, temporaryFolder());
+    await scanWith(PRACTICE_APP, askClaude);
 
     expect(filesIn(PRACTICE_APP)).toEqual(before);
   });
@@ -84,10 +84,10 @@ describe("Scanning the practice app", () => {
   test("leaves an earlier scan's folder as it was", async () => {
     const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
     const runsFolder = temporaryFolder();
-    const earlier = await scanWith(PRACTICE_APP, askClaude, runsFolder);
+    const earlier = await scanWith(PRACTICE_APP, askClaude, { runsFolder });
     const earlierFiles = filesIn(earlier.folder);
 
-    const later = await scanWith(PRACTICE_APP, askClaude, runsFolder);
+    const later = await scanWith(PRACTICE_APP, askClaude, { runsFolder });
 
     expect(later.folder).not.toBe(earlier.folder);
     expect(filesIn(earlier.folder)).toEqual(earlierFiles);
@@ -98,7 +98,7 @@ describe("When Claude declines one candidate", () => {
   test("the others are still judged", async () => {
     const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING, DECLINED);
 
-    const result = await scanWith(PRACTICE_APP, askClaude, temporaryFolder());
+    const result = await scanWith(PRACTICE_APP, askClaude);
 
     expect(result.counts).toEqual({
       finding: PLANTED_CANDIDATES - 1,
@@ -113,9 +113,9 @@ describe("When Claude cannot be reached", () => {
     const { askClaude } = claudeThatAnswers(NOT_SIGNED_IN);
     const runsFolder = temporaryFolder();
 
-    await expect(scanWith(PRACTICE_APP, askClaude, runsFolder)).rejects.toThrow(
-      "Not logged in",
-    );
+    await expect(
+      scanWith(PRACTICE_APP, askClaude, { runsFolder }),
+    ).rejects.toThrow("Not logged in");
 
     const [folder = ""] = readdirSync(runsFolder);
     expect(existsSync(join(runsFolder, folder, "report.sarif"))).toBe(false);
@@ -130,11 +130,7 @@ describe("Scanning code with nothing to report", () => {
       "main.ts": "export const greeting = 'hello';",
     });
 
-    const { counts, reportPath } = await scanWith(
-      codebase,
-      askClaude,
-      temporaryFolder(),
-    );
+    const { counts, reportPath } = await scanWith(codebase, askClaude);
 
     expect(counts).toEqual({ finding: 0, cleared: 0, unjudged: 0 });
     expect(prompts).toEqual([]);
@@ -173,12 +169,9 @@ describe("When the practice app's adequate check is approved", () => {
   test("its candidate is no longer reported or sent to Claude", async () => {
     const { askClaude, prompts } = claudeThatAnswers(JUDGED_A_FINDING);
 
-    const { lapsedApprovals } = await scanWith(
-      folder,
-      askClaude,
-      temporaryFolder(),
-      [approvalWith(currentFingerprint())],
-    );
+    const { lapsedApprovals } = await scanWith(folder, askClaude, {
+      approvals: [approvalWith(currentFingerprint())],
+    });
 
     expect(prompts).toHaveLength(PLANTED_CANDIDATES - 1);
     expect(lapsedApprovals).toEqual([]);
@@ -188,14 +181,55 @@ describe("When the practice app's adequate check is approved", () => {
     const { askClaude, prompts } = claudeThatAnswers(JUDGED_A_FINDING);
     const outdated = approvalWith("fingerprint of older code");
 
-    const { lapsedApprovals } = await scanWith(
-      folder,
-      askClaude,
-      temporaryFolder(),
-      [outdated],
-    );
+    const { lapsedApprovals } = await scanWith(folder, askClaude, {
+      approvals: [outdated],
+    });
 
     expect(prompts).toHaveLength(PLANTED_CANDIDATES);
     expect(lapsedApprovals).toEqual([outdated]);
+  });
+});
+
+describe("Scanning the practice app a second time", () => {
+  test("with nothing changed, Claude is asked nothing and every verdict is reused", async () => {
+    const database = await testDatabase();
+    const first = await scanWith(
+      PRACTICE_APP,
+      claudeThatAnswers(JUDGED_A_FINDING).askClaude,
+      { database },
+    );
+    const { askClaude, prompts } = claudeThatAnswers(NOT_SIGNED_IN);
+
+    const second = await scanWith(PRACTICE_APP, askClaude, { database });
+
+    expect(prompts).toEqual([]);
+    expect(second.counts).toEqual(first.counts);
+    expect(second.judged.every(({ isReused }) => isReused)).toBe(true);
+    const report = JSON.parse(readFileSync(second.reportPath, "utf8"));
+    expect(
+      report.runs[0].results.map(
+        (result: { properties: object }) => result.properties,
+      ),
+    ).toEqual(
+      Array(PLANTED_CANDIDATES).fill({
+        severity: "medium",
+        verdictReused: true,
+      }),
+    );
+  });
+
+  test("a candidate that was unjudged is asked about again, and only that one", async () => {
+    const database = await testDatabase();
+    await scanWith(
+      PRACTICE_APP,
+      claudeThatAnswers(JUDGED_A_FINDING, DECLINED).askClaude,
+      { database },
+    );
+    const { askClaude, prompts } = claudeThatAnswers(JUDGED_A_FINDING);
+
+    const second = await scanWith(PRACTICE_APP, askClaude, { database });
+
+    expect(prompts).toHaveLength(1);
+    expect(second.counts.unjudged).toBe(0);
   });
 });

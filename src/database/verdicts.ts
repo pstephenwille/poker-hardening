@@ -7,7 +7,7 @@ export interface StoredAnswer {
   answer: Answer;
 }
 
-/** The same question can only get one answer, so a second one for it is ignored. */
+/** An answer is stored again only when the one before it can't be used, so it replaces that one. */
 export async function storeAnswer(
   database: pg.Pool,
   { questionFingerprint, judgeModel, answer }: StoredAnswer,
@@ -15,7 +15,10 @@ export async function storeAnswer(
   await database.query(
     `insert into verdicts (question_fingerprint, judge_model, answer)
      values ($1, $2, $3)
-     on conflict (question_fingerprint) do nothing`,
+     on conflict (question_fingerprint) do update
+       set judge_model = excluded.judge_model,
+           answer = excluded.answer,
+           judged_at = now()`,
     [questionFingerprint, judgeModel, answer],
   );
 }
