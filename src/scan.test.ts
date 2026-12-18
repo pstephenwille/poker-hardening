@@ -1,6 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import type pg from "pg";
+import type { Log } from "sarif";
 import { describe, expect, test } from "vitest";
+import { commitOf } from "./commit-of.ts";
 import { loadCodebase } from "./extract/load-codebase.ts";
 import type { AskClaude } from "./judge/ask-claude-code.ts";
 import { PRACTICE_APP } from "./planted/right-answers.ts";
@@ -108,7 +111,127 @@ describe("When Claude declines one candidate", () => {
   });
 });
 
+async function recordedScans(database: pg.Pool) {
+  const { rows } = await database.query(
+    `select codebase, commit_sha, has_uncommitted_changes, judge_model, report_path
+     from scans order by started_at`,
+  );
+  return rows;
+}
+
+async function recordedResults(database: pg.Pool) {
+  const { rows } = await database.query(
+    `select fingerprint, kind, outcome, severity, file, line, is_reused
+     from scan_results order by file, line`,
+  );
+  return rows;
+}
+
+function reportedResults(reportPath: string) {
+  const report: Log = JSON.parse(readFileSync(reportPath, "utf8"));
+  return (report.runs[0]?.results ?? []).map((result) => {
+    const location = result.locations?.[0]?.physicalLocation;
+    return {
+      fingerprint: result.partialFingerprints?.["codeOnPath/v1"],
+      file: location?.artifactLocation?.uri,
+      line: location?.region?.startLine,
+    };
+  });
+}
+
+describe("Each completed scan is recorded", () => {
+  test("with the codebase's name, its commit, the judge model and where the report is", async () => {
+    const database = await testDatabase();
+    const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
+
+    const { reportPath } = await scanWith(PRACTICE_APP, askClaude, {
+      database,
+    });
+
+    const commit = commitOf(PRACTICE_APP);
+    expect(await recordedScans(database)).toEqual([
+      {
+        codebase: "@poker-hardening/practice-app",
+        commit_sha: commit?.sha,
+        has_uncommitted_changes: commit?.hasUncommittedChanges,
+        judge_model: "claude-opus-5-5",
+        report_path: reportPath,
+      },
+    ]);
+  });
+
+  test("with every result in its report, under the same fingerprint", async () => {
+    const database = await testDatabase();
+    const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
+
+    const { reportPath } = await scanWith(PRACTICE_APP, askClaude, {
+      database,
+    });
+
+    const recorded = await recordedResults(database);
+    expect(
+      recorded.map(({ fingerprint, file, line }) => ({
+        fingerprint,
+        file,
+        line,
+      })),
+    ).toEqual(expect.arrayContaining(reportedResults(reportPath)));
+    expect(recorded).toHaveLength(PLANTED_CANDIDATES);
+    expect(recorded[0]).toMatchObject({
+      kind: "open-redirect",
+      outcome: "finding",
+      severity: "medium",
+      is_reused: false,
+    });
+  });
+
+  test("whether its verdicts were reused", async () => {
+    const database = await testDatabase();
+    const { askClaude } = claudeThatAnswers(JUDGED_A_FINDING);
+    await scanWith(PRACTICE_APP, askClaude, { database });
+
+    await scanWith(PRACTICE_APP, askClaude, { database });
+
+    const reusedCounts = await database.query(
+      "select count(*)::int as reused from scan_results where is_reused group by scan_id order by scan_id",
+    );
+    expect(reusedCounts.rows).toEqual([{ reused: PLANTED_CANDIDATES }]);
+  });
+
+  test("without a commit, and by its full path, when it is outside git and has no package.json", async () => {
+    const database = await testDatabase();
+    const codebase = temporaryFolder({
+      "tsconfig.json": "{}",
+      "main.ts": "export const greeting = 'hello';",
+    });
+
+    await scanWith(codebase, claudeThatAnswers(JUDGED_A_FINDING).askClaude, {
+      database,
+    });
+
+    expect(await recordedScans(database)).toEqual([
+      expect.objectContaining({
+        codebase: resolve(codebase),
+        commit_sha: null,
+        has_uncommitted_changes: null,
+      }),
+    ]);
+    expect(await recordedResults(database)).toEqual([]);
+  });
+});
+
 describe("When Claude cannot be reached", () => {
+  test("nothing is recorded", async () => {
+    const database = await testDatabase();
+    const { askClaude } = claudeThatAnswers(NOT_SIGNED_IN);
+
+    await expect(
+      scanWith(PRACTICE_APP, askClaude, { database }),
+    ).rejects.toThrow();
+
+    expect(await recordedScans(database)).toEqual([]);
+  });
+
   test("the scan fails and writes no report", async () => {
     const { askClaude } = claudeThatAnswers(NOT_SIGNED_IN);
     const runsFolder = temporaryFolder();
