@@ -22,4 +22,4 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 ## 4. Real use
 
-- [ ] 4.1 Connect `pnpm verify:planted` to the database, and document state, reuse and how to remove a verdict in `README.md`; verify by scanning the backend twice, with the second scan asking Claude nothing
+- [x] 4.1 Connect `pnpm verify:planted` to the database, and document state, reuse and how to remove a verdict in `README.md`; verify by scanning the backend twice, with the second scan asking Claude nothing

@@ -1,7 +1,11 @@
 import type { Location, Log, Result } from "sarif";
 import type { Place } from "../extract/place.ts";
-import { JUDGE_MODEL } from "../judge/ask-claude-code.ts";
+import {
+  JUDGE_MODEL,
+  questionFingerprintOf,
+} from "../judge/ask-claude-code.ts";
 import type { Evidence } from "../judge/evidence.ts";
+import { buildPrompt } from "../judge/prompt.ts";
 import type { Judgment, Severity } from "../judge/request-judgment.ts";
 import { createFingerprinter } from "./fingerprints.ts";
 
@@ -79,14 +83,14 @@ function resultFor(
     location: { ...locationOf(place), message: { text } },
   }));
   const { properties, ...described } = describeJudgment(judgment);
-  const allProperties = {
-    ...properties,
-    ...(isReused && { verdictReused: true }),
-  };
   return {
     ruleId: evidence.candidate.kind,
     ...described,
-    ...(Object.keys(allProperties).length > 0 && { properties: allProperties }),
+    properties: {
+      ...properties,
+      questionFingerprint: questionFingerprintOf(buildPrompt(evidence)),
+      ...(isReused && { verdictReused: true }),
+    },
     locations: [locationOf(evidence.candidate.sink)],
     partialFingerprints: { "codeOnPath/v1": fingerprint },
     codeFlows: [{ threadFlows: [{ locations: steps }] }],
