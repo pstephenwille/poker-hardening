@@ -2,3 +2,7 @@ packages:
   - practice-app
 minimumReleaseAgeExclude:
   - "@anthropic-ai/sdk@1.22.0"
+allowBuilds:
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
