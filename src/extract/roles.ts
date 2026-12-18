@@ -14,56 +14,122 @@ export interface Sink {
   kind: SinkKind;
 }
 
-interface LibraryMethod {
+/** A method or property of a class or interface that a package declares. */
+interface LibraryMember {
   packageName: string;
-  className: string;
-  methodName: string;
+  ownerName: string;
+  memberName: string;
 }
 
-const SOURCE_METHODS: LibraryMethod[] = [
-  { packageName: "hono", className: "HonoRequest", methodName: "query" },
-  { packageName: "hono", className: "HonoRequest", methodName: "queries" },
+interface LibraryFunction {
+  packageName: string;
+  functionName: string;
+}
+
+/** The DOM's types are declared in TypeScript's own lib.dom.d.ts. */
+const DOM = "typescript";
+
+const SOURCE_METHODS: LibraryMember[] = [
+  { packageName: "hono", ownerName: "HonoRequest", memberName: "query" },
+  { packageName: "hono", ownerName: "HonoRequest", memberName: "queries" },
+  { packageName: DOM, ownerName: "URLSearchParams", memberName: "get" },
+  { packageName: DOM, ownerName: "URLSearchParams", memberName: "getAll" },
 ];
 
-const REDIRECT: LibraryMethod = {
+const SOURCE_PROPERTIES: LibraryMember[] = ["search", "hash", "href"].map(
+  (memberName) => ({ packageName: DOM, ownerName: "Location", memberName }),
+);
+
+const SOURCE_FUNCTIONS: LibraryFunction[] = [
+  { packageName: "react-router", functionName: "useParams" },
+];
+
+const REDIRECT: LibraryMember = {
   packageName: "hono",
-  className: "Context",
-  methodName: "redirect",
+  ownerName: "Context",
+  memberName: "redirect",
 };
 
-function isMethodDeclaration(declaration: Node, method: LibraryMethod) {
-  const owner = declaration.getFirstAncestorByKind(SyntaxKind.ClassDeclaration);
+const isInPackage = (declaration: Node, packageName: string) =>
+  declaration
+    .getSourceFile()
+    .getFilePath()
+    .includes(`/node_modules/${packageName}/`);
+
+function isMemberDeclaration(declaration: Node, member: LibraryMember) {
+  const owner = declaration.getFirstAncestor(
+    (ancestor) =>
+      Node.isClassDeclaration(ancestor) ||
+      Node.isInterfaceDeclaration(ancestor),
+  );
   return (
-    owner?.getName() === method.className &&
-    declaration
-      .getSourceFile()
-      .getFilePath()
-      .includes(`/node_modules/${method.packageName}/`)
+    (Node.isClassDeclaration(owner) || Node.isInterfaceDeclaration(owner)) &&
+    owner.getName() === member.ownerName &&
+    isInPackage(declaration, member.packageName)
   );
 }
 
-function callsMethod(call: CallExpression, method: LibraryMethod): boolean {
-  const callee = call.getExpression();
+function accessesMember(access: Node, member: LibraryMember): boolean {
   if (
-    !Node.isPropertyAccessExpression(callee) ||
-    callee.getName() !== method.methodName
+    !Node.isPropertyAccessExpression(access) ||
+    access.getName() !== member.memberName
   ) {
     return false;
   }
-  const declarations = callee.getNameNode().getSymbol()?.getDeclarations();
+  const declarations = access.getNameNode().getSymbol()?.getDeclarations();
   return (
     declarations?.some((declaration) =>
-      isMethodDeclaration(declaration, method),
+      isMemberDeclaration(declaration, member),
     ) ?? false
   );
 }
 
-export function findSources(file: SourceFile): CallExpression[] {
-  return file
+const callsMethod = (call: CallExpression, method: LibraryMember) =>
+  accessesMember(call.getExpression(), method);
+
+function callsFunction(call: CallExpression, library: LibraryFunction) {
+  const callee = call.getExpression();
+  if (!Node.isIdentifier(callee)) {
+    return false;
+  }
+  const symbol = callee.getSymbol();
+  const declarations =
+    (symbol?.getAliasedSymbol() ?? symbol)?.getDeclarations() ?? [];
+  return declarations.some(
+    (declaration) =>
+      Node.isFunctionDeclaration(declaration) &&
+      declaration.getName() === library.functionName &&
+      isInPackage(declaration, library.packageName),
+  );
+}
+
+function isAssignedTo(access: Node): boolean {
+  const parent = access.getParent();
+  return (
+    Node.isBinaryExpression(parent) &&
+    parent.getOperatorToken().getKind() === SyntaxKind.EqualsToken &&
+    parent.getLeft() === access
+  );
+}
+
+const isSourceCall = (call: CallExpression) =>
+  SOURCE_METHODS.some((method) => callsMethod(call, method)) ||
+  SOURCE_FUNCTIONS.some((library) => callsFunction(call, library));
+
+const isSourceRead = (access: Node) =>
+  !isAssignedTo(access) &&
+  SOURCE_PROPERTIES.some((property) => accessesMember(access, property));
+
+export function findSources(file: SourceFile): Node[] {
+  const calls = file
     .getDescendantsOfKind(SyntaxKind.CallExpression)
-    .filter((call) =>
-      SOURCE_METHODS.some((method) => callsMethod(call, method)),
-    );
+    .filter(isSourceCall);
+  const reads = file
+    .getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)
+    .filter(isSourceRead);
+  return [...calls, ...reads].sort(
+    (left, right) => left.getStart() - right.getStart(),
+  );
 }
 
 export function findSinks(file: SourceFile): Sink[] {

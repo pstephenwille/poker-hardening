@@ -15,7 +15,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 ## 3. Browser sources and sinks
 
-- [ ] 3.1 Find sources in the page's URL: `URLSearchParams.get` and `getAll`, `location.search`, `hash` and `href`, and `useParams()`; verify with tests on the practice frontend
+- [x] 3.1 Find sources in the page's URL: `URLSearchParams.get` and `getAll`, `location.search`, `hash` and `href`, and `useParams()`; verify with tests on the practice frontend
 - [ ] 3.2 Find HTML sinks of kind `xss`; verify with tests on the practice frontend, including text rendered as a JSX child, which is not a candidate
 - [ ] 3.3 Find browser navigation as sinks of both kinds, and not JSX `href`; verify with tests on the practice frontend
 - [ ] 3.4 Follow values from JSX attributes into component props; verify with tests of destructured props and a props object

@@ -58,3 +58,65 @@ describe("Sinks are where a redirect gets its destination", () => {
     expect(sinks).not.toContain('c.req.query("to") ?? ""');
   });
 });
+
+function browserFile(code: string) {
+  return loadCodebase("practice-frontend").createSourceFile(
+    "practice-frontend/src/extra.tsx",
+    `import { useParams, useSearchParams } from "react-router";\n${code}`,
+  );
+}
+
+describe("Sources in the browser are values read from the page's URL", () => {
+  test("a query string value read with URLSearchParams is a source", () => {
+    const file = browserFile(
+      'export const note = () => new URLSearchParams(location.search).get("note");',
+    );
+
+    expect(texts(findSources(file))).toContain(
+      'new URLSearchParams(location.search).get("note")',
+    );
+  });
+
+  test("so are repeated values, and values from React Router's search params", () => {
+    const file = browserFile(`export function Tags() {
+  const [searchParams] = useSearchParams();
+  return searchParams.getAll("tag");
+}`);
+
+    expect(texts(findSources(file))).toEqual(['searchParams.getAll("tag")']);
+  });
+
+  test.each(["search", "hash", "href"])(
+    "reading location.%s is a source",
+    (part) => {
+      const file = browserFile(`export const part = () => location.${part};`);
+
+      expect(texts(findSources(file))).toEqual([`location.${part}`]);
+    },
+  );
+
+  test("setting location.href is not a source", () => {
+    const file = browserFile(
+      'export const leave = () => { location.href = "/"; };',
+    );
+
+    expect(findSources(file)).toEqual([]);
+  });
+
+  test("React Router's path parameters are a source", () => {
+    const file = browserFile(`export function Destination() {
+  const { destination } = useParams();
+  return destination;
+}`);
+
+    expect(texts(findSources(file))).toEqual(["useParams()"]);
+  });
+
+  test("a get method on another kind of object is not a source", () => {
+    const file = browserFile(
+      'export const label = () => new Map([["dark", "Dark"]]).get("dark");',
+    );
+
+    expect(findSources(file)).toEqual([]);
+  });
+});
