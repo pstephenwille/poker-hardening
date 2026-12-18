@@ -27,7 +27,7 @@ describe("The scan command", () => {
     );
 
     expect(stdout).toMatch(
-      /^Findings: 0\nCleared: 0\nUnjudged: 0\nReused verdicts: 0\nReport: .*report\.sarif\n$/,
+      /^Findings: 0\nCleared: 0\nUnjudged: 0\nReused verdicts: 0\nNo earlier scan of this codebase to compare with\.\nReport: .*report\.sarif\n$/,
     );
     expect(status).toBe(0);
   });

@@ -18,7 +18,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 ## 3. Scan history
 
 - [x] 3.1 Record each completed scan and its results, with the commit and whether there were uncommitted changes; verify with tests for a git working copy, a folder outside git and a scan that fails
-- [ ] 3.2 Print which findings are new and which are gone since the previous scan of the same codebase; verify with tests for a first scan, a fixed finding, a new finding and another codebase's scan in between
+- [x] 3.2 Print which findings are new and which are gone since the previous scan of the same codebase; verify with tests for a first scan, a fixed finding, a new finding and another codebase's scan in between
 
 ## 4. Real use
 
