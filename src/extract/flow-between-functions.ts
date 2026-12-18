@@ -58,14 +58,18 @@ function functionsBehind(declaration: Node): FunctionWithCode[] {
   return [];
 }
 
-export function calledFunctions(call: CallExpression): FunctionWithCode[] {
-  const callee = call.getExpression();
-  const name = Node.isPropertyAccessExpression(callee)
-    ? callee.getNameNode()
-    : callee;
+/** Only functions in the codebase, because outside code isn't analyzed. */
+export function functionsNamed(name: Node): FunctionWithCode[] {
   return declarationsOf(name)
     .flatMap(functionsBehind)
     .filter((declaration) => !declaration.getSourceFile().isInNodeModules());
+}
+
+export function calledFunctions(call: CallExpression): FunctionWithCode[] {
+  const callee = call.getExpression();
+  return functionsNamed(
+    Node.isPropertyAccessExpression(callee) ? callee.getNameNode() : callee,
+  );
 }
 
 function returnedExpressions(called: FunctionWithCode): Node[] {

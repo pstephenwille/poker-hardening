@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Node, Project } from "ts-morph";
 import { findCookieReads, findCookieWrites } from "./cookies.ts";
 import { findFlowsBetweenFunctions } from "./flow-between-functions.ts";
+import { findFlowsIntoComponents } from "./flow-into-components.ts";
 import { findFlowsWithinFunctions } from "./flow-within-functions.ts";
 import { placeOf } from "./place.ts";
 import {
@@ -30,6 +31,7 @@ export function extractFacts(
   const flows = files.flatMap((file) => [
     ...findFlowsWithinFunctions(file),
     ...findFlowsBetweenFunctions(file),
+    ...findFlowsIntoComponents(file),
   ]);
   const sources = files.flatMap(findSources);
   const sinks = files.flatMap(findSinks);
