@@ -120,3 +120,64 @@ describe("Sources in the browser are values read from the page's URL", () => {
     expect(findSources(file)).toEqual([]);
   });
 });
+
+const xssSinkTexts = (file: ReturnType<typeof browserFile>) =>
+  findSinks(file)
+    .filter((sink) => sink.kind === "xss")
+    .map((sink) => sink.node.getText());
+
+describe("HTML sinks are where the browser parses a value as HTML, and are of kind xss", () => {
+  test("the __html of dangerouslySetInnerHTML is a sink", () => {
+    const file = browserFile(
+      "export const Bio = ({ html }: { html: string }) => <div dangerouslySetInnerHTML={{ __html: html }} />;",
+    );
+
+    expect(xssSinkTexts(file)).toEqual(["html"]);
+  });
+
+  test.each(["innerHTML", "outerHTML"])(
+    "the value assigned to an element's %s is a sink",
+    (property) => {
+      const file = browserFile(
+        `export const show = (element: Element, html: string) => { element.${property} = html; };`,
+      );
+
+      expect(xssSinkTexts(file)).toEqual(["html"]);
+    },
+  );
+
+  test("the HTML given to insertAdjacentHTML is a sink, and its position isn't", () => {
+    const file = browserFile(
+      'export const add = (element: Element, html: string) => element.insertAdjacentHTML("beforeend", html);',
+    );
+
+    expect(xssSinkTexts(file)).toEqual(["html"]);
+  });
+
+  test.each(["write", "writeln"])(
+    "what document.%s writes is a sink",
+    (method) => {
+      const file = browserFile(
+        `export const print = (html: string) => document.${method}(html);`,
+      );
+
+      expect(xssSinkTexts(file)).toEqual(["html"]);
+    },
+  );
+
+  test("reading innerHTML is not a sink", () => {
+    const file = browserFile(
+      "export const read = (element: Element) => element.innerHTML;",
+    );
+
+    expect(findSinks(file)).toEqual([]);
+  });
+
+  test("text rendered as a JSX child is not a sink", () => {
+    const file = browserFile(
+      "export const Greeting = ({ name }: { name: string }) => <p>Hello, {name}</p>;",
+    );
+
+    expect(findSinks(file)).toEqual([]);
+  });
+});

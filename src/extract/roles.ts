@@ -44,6 +44,32 @@ const SOURCE_FUNCTIONS: LibraryFunction[] = [
   { packageName: "react-router", functionName: "useParams" },
 ];
 
+const HTML_PROPERTIES: LibraryMember[] = ["innerHTML", "outerHTML"].map(
+  (memberName) => ({ packageName: DOM, ownerName: "Element", memberName }),
+);
+
+interface HtmlMethod {
+  method: LibraryMember;
+  firstHtmlArgument: number;
+}
+
+const HTML_METHODS: HtmlMethod[] = [
+  {
+    method: {
+      packageName: DOM,
+      ownerName: "Element",
+      memberName: "insertAdjacentHTML",
+    },
+    firstHtmlArgument: 1,
+  },
+  ...["write", "writeln"].map((memberName) => ({
+    method: { packageName: DOM, ownerName: "Document", memberName },
+    firstHtmlArgument: 0,
+  })),
+];
+
+const RAW_HTML_ATTRIBUTE = "dangerouslySetInnerHTML";
+
 const REDIRECT: LibraryMember = {
   packageName: "hono",
   ownerName: "Context",
@@ -132,10 +158,75 @@ export function findSources(file: SourceFile): Node[] {
   );
 }
 
-export function findSinks(file: SourceFile): Sink[] {
+function findRedirects(file: SourceFile): Sink[] {
   return file
     .getDescendantsOfKind(SyntaxKind.CallExpression)
     .filter((call) => callsMethod(call, REDIRECT))
     .flatMap((call) => call.getArguments().slice(0, 1))
     .map((destination) => ({ node: destination, kind: "open-redirect" }));
+}
+
+function assignedHtml(file: SourceFile): Node[] {
+  return file
+    .getDescendantsOfKind(SyntaxKind.BinaryExpression)
+    .filter((assignment) => {
+      const operator = assignment.getOperatorToken().getKind();
+      return (
+        (operator === SyntaxKind.EqualsToken ||
+          operator === SyntaxKind.PlusEqualsToken) &&
+        HTML_PROPERTIES.some((property) =>
+          accessesMember(assignment.getLeft(), property),
+        )
+      );
+    })
+    .map((assignment) => assignment.getRight());
+}
+
+function htmlArguments(file: SourceFile): Node[] {
+  return file
+    .getDescendantsOfKind(SyntaxKind.CallExpression)
+    .flatMap((call) =>
+      HTML_METHODS.filter(({ method }) => callsMethod(call, method)).flatMap(
+        ({ firstHtmlArgument }) => call.getArguments().slice(firstHtmlArgument),
+      ),
+    );
+}
+
+/** React passes `__html` to the browser unescaped. */
+function rawHtmlInJsx(file: SourceFile): Node[] {
+  return file
+    .getDescendantsOfKind(SyntaxKind.JsxAttribute)
+    .filter(
+      (attribute) => attribute.getNameNode().getText() === RAW_HTML_ATTRIBUTE,
+    )
+    .flatMap((attribute) => {
+      const value = attribute.getInitializer();
+      const expression = Node.isJsxExpression(value)
+        ? value.getExpression()
+        : undefined;
+      if (!Node.isObjectLiteralExpression(expression)) {
+        return expression ? [expression] : [];
+      }
+      const html = expression.getProperty("__html");
+      if (Node.isPropertyAssignment(html)) {
+        return html.getInitializer() ?? [];
+      }
+      return Node.isShorthandPropertyAssignment(html)
+        ? [html.getNameNode()]
+        : [];
+    });
+}
+
+function findHtmlSinks(file: SourceFile): Sink[] {
+  return [
+    ...assignedHtml(file),
+    ...htmlArguments(file),
+    ...rawHtmlInJsx(file),
+  ].map((html) => ({ node: html, kind: "xss" }));
+}
+
+export function findSinks(file: SourceFile): Sink[] {
+  return [...findRedirects(file), ...findHtmlSinks(file)].sort(
+    (left, right) => left.node.getStart() - right.node.getStart(),
+  );
 }

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
+import { componentOf } from "../planted/practice-frontend-cases.ts";
 import { routeOf, routesAnswered } from "../planted/right-answers.ts";
 import { practiceAppCandidates } from "../testing/practice-app.ts";
+import { practiceFrontendCandidates } from "../testing/practice-frontend.ts";
 import { temporaryFolder } from "../testing/temporary-folder.ts";
 import { findCandidates } from "./find-candidates.ts";
 
@@ -75,5 +77,19 @@ describe("A browser navigation that a query string value reaches", () => {
       ["open-redirect", "input → navigation"],
       ["xss", "input → navigation"],
     ]);
+  });
+});
+
+describe("The candidates found in the practice frontend", () => {
+  test("HTML written from the page's URL is a candidate only where it was planted, and text isn't", () => {
+    const components = practiceFrontendCandidates()
+      .filter((candidate) => candidate.kind === "xss")
+      .map((candidate) => componentOf(candidate.source));
+
+    expect(components).toEqual(
+      expect.arrayContaining(["EscapedNote", "PhotoCaption", "SectionTitle"]),
+    );
+    expect(components).not.toContain("Greeting");
+    expect(components).not.toContain("ThemeLabel");
   });
 });
