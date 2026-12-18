@@ -78,13 +78,13 @@ Verdicts and the history of scans are in the database. Each scan also keeps its 
 
 The `.facts` and `.csv` files are tab-separated text. A place such as `src/app.ts:12:18-12:37` means line 12, columns 18 to 37. SARIF is a standard format for analyzer results that many editors and security tools can open.
 
-To check the scanner itself, with real Claude, against the practice app's known answers:
+To check the scanner itself, with real Claude, against the known answers of the practice app and the practice frontend:
 
 ```sh
 pnpm verify:planted
 ```
 
-The first run takes about 40 seconds, and fails if any answer is wrong. Later runs reuse the stored verdicts and take about a second, until the practice app or the prompt changes.
+It prints a table for each app, and fails if any answer is wrong. A first run takes about two minutes. Later runs reuse the stored verdicts and take a few seconds, until a practice app or the prompt changes.
 
 ## Comparing with CodeQL
 

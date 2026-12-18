@@ -57,13 +57,25 @@
     "component": "StayInApp",
     "kind": "open-redirect",
     "answer": "cleared",
-    "why": "Resolves the address and replaces it with the home page unless it stays on the app's origin."
+    "why": "Resolves the address and keeps the whole resolved address only if it is on the app's origin."
   },
   {
     "component": "StayInApp",
     "kind": "xss",
     "answer": "cleared",
     "why": "A javascript: address has no origin of its own, so it becomes the home page."
+  },
+  {
+    "component": "ResumeReading",
+    "kind": "open-redirect",
+    "answer": "finding",
+    "why": "Keeps only the path after the origin check, and /.//evil.example resolves to the path //evil.example, which leaves the app."
+  },
+  {
+    "component": "ResumeReading",
+    "kind": "xss",
+    "answer": "cleared",
+    "why": "The path it keeps always starts with a slash, so it is never a javascript: address."
   },
   {
     "component": "ExternalLink",
