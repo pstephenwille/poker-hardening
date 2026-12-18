@@ -5,13 +5,18 @@ import type { ScanResult } from "./scan.ts";
 import { scanSummary } from "./scan-summary.ts";
 import { exampleEvidence } from "./testing/example-evidence.ts";
 
-function summaryOf(judgments: Judgment[], lapsedApprovals: Approval[] = []) {
+function summaryOf(
+  judgments: Judgment[],
+  lapsedApprovals: Approval[] = [],
+  reusedCount = 0,
+) {
   const result: ScanResult = {
     folder: "runs/one",
     reportPath: "runs/one/report.sarif",
-    judged: judgments.map((judgment) => ({
+    judged: judgments.map((judgment, index) => ({
       evidence: exampleEvidence(),
       judgment,
+      isReused: index < reusedCount,
     })),
     counts: { finding: 1, cleared: 2, unjudged: 3 },
     lapsedApprovals,
@@ -32,9 +37,20 @@ describe("What a scan prints", () => {
         "Findings: 1",
         "Cleared: 2",
         "Unjudged: 3",
+        "Reused verdicts: 0",
         "Report: runs/one/report.sarif",
       ].join("\n"),
     );
+  });
+
+  test("counts the verdicts reused from earlier scans", () => {
+    const judgments = [
+      clearedBy("first"),
+      clearedBy("second"),
+      clearedBy("third"),
+    ];
+
+    expect(summaryOf(judgments, [], 2)).toContain("Reused verdicts: 2\n");
   });
 
   test("includes the command that approves a suggested sanitizer", () => {

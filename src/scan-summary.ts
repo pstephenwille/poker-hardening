@@ -17,11 +17,13 @@ function suggestedSanitizers({ judged }: ScanResult): SanitizerName[] {
 }
 
 export function scanSummary(result: ScanResult, directory: string): string {
-  const { counts, lapsedApprovals, reportPath } = result;
+  const { counts, judged, lapsedApprovals, reportPath } = result;
+  const reusedCount = judged.filter(({ isReused }) => isReused).length;
   return [
     `Findings: ${counts.finding}`,
     `Cleared: ${counts.cleared}`,
     `Unjudged: ${counts.unjudged}`,
+    `Reused verdicts: ${reusedCount}`,
     `Report: ${reportPath}`,
     ...lapsedApprovals.map(
       ({ file, functionName }) =>

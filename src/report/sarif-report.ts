@@ -8,6 +8,7 @@ import { createFingerprinter } from "./fingerprints.ts";
 export interface JudgedCandidate {
   evidence: Evidence;
   judgment: Judgment;
+  isReused: boolean;
 }
 
 const SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json";
@@ -71,15 +72,21 @@ function describeJudgment(
 }
 
 function resultFor(
-  { evidence, judgment }: JudgedCandidate,
+  { evidence, judgment, isReused }: JudgedCandidate,
   fingerprint: string,
 ): Result {
   const steps = evidence.steps.map(({ place, text }) => ({
     location: { ...locationOf(place), message: { text } },
   }));
+  const { properties, ...described } = describeJudgment(judgment);
+  const allProperties = {
+    ...properties,
+    ...(isReused && { verdictReused: true }),
+  };
   return {
     ruleId: evidence.candidate.kind,
-    ...describeJudgment(judgment),
+    ...described,
+    ...(Object.keys(allProperties).length > 0 && { properties: allProperties }),
     locations: [locationOf(evidence.candidate.sink)],
     partialFingerprints: { "codeOnPath/v1": fingerprint },
     codeFlows: [{ threadFlows: [{ locations: steps }] }],
