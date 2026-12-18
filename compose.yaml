@@ -1,0 +1,20 @@
+name: poker-hardening
+
+services:
+  database:
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_USER: poker_hardening
+      POSTGRES_PASSWORD: poker_hardening
+      POSTGRES_DB: poker_hardening
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "poker_hardening"]
+      interval: 2s
+      retries: 15
+
+volumes:
+  database:
