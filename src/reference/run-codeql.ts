@@ -10,15 +10,35 @@ const OPEN_REDIRECT_QUERY = join(
 );
 const HONO_MODELS = "poker-hardening/hono-models";
 
-function runCodeqlCommand(command: string, codeqlArguments: string[]): void {
+const ERROR_PREFIX = "ERROR: ";
+
+/** CodeQL logs its progress to standard error too, so only its error lines are passed on. */
+function reasonIn(stderr: string): string {
+  const errors = stderr
+    .split("\n")
+    .filter((line) => line.startsWith(ERROR_PREFIX))
+    .map((line) => line.slice(ERROR_PREFIX.length));
+  return errors.length > 0 ? errors.join(" ") : stderr.trim();
+}
+
+function runCodeqlCommand(
+  command: string,
+  codeqlArguments: string[],
+  directory: string,
+): void {
   const { error, status, stderr } = spawnSync(command, codeqlArguments, {
     encoding: "utf8",
   });
+  if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+    throw new Error("CodeQL is not installed. Run scripts/install-codeql.sh");
+  }
   if (error) {
     throw error;
   }
   if (status !== 0) {
-    throw new Error(`CodeQL failed: ${stderr.trim()}`);
+    throw new Error(
+      `CodeQL could not analyze ${directory}: ${reasonIn(stderr)}`,
+    );
   }
 }
 
@@ -30,23 +50,31 @@ export function runCodeql(
 ): string {
   const database = join(folder, "codeql-database");
   const reportPath = join(folder, "codeql.sarif");
-  runCodeqlCommand(command, [
-    "database",
-    "create",
-    database,
-    "--language=javascript-typescript",
-    `--source-root=${directory}`,
-    "--overwrite",
-  ]);
-  runCodeqlCommand(command, [
-    "database",
-    "analyze",
-    database,
-    OPEN_REDIRECT_QUERY,
-    `--additional-packs=${CODEQL_PACKS}`,
-    `--model-packs=${HONO_MODELS}`,
-    "--format=sarif-latest",
-    `--output=${reportPath}`,
-  ]);
+  runCodeqlCommand(
+    command,
+    [
+      "database",
+      "create",
+      database,
+      "--language=javascript-typescript",
+      `--source-root=${directory}`,
+      "--overwrite",
+    ],
+    directory,
+  );
+  runCodeqlCommand(
+    command,
+    [
+      "database",
+      "analyze",
+      database,
+      OPEN_REDIRECT_QUERY,
+      `--additional-packs=${CODEQL_PACKS}`,
+      `--model-packs=${HONO_MODELS}`,
+      "--format=sarif-latest",
+      `--output=${reportPath}`,
+    ],
+    directory,
+  );
   return reportPath;
 }
