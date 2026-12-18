@@ -79,6 +79,16 @@ scripts/install-souffle.sh
 
 It downloads Soufflé's package for Ubuntu 24.04, checks it against a pinned checksum and installs it with `apt`, which asks for your password. There is no package for Ubuntu 26.04, but this one works there.
 
+Scans keep verdicts and their history in Postgres, with the pgvector extension for later. It runs in Docker:
+
+```sh
+docker compose up -d      # start it; data survives restarts
+docker compose exec database psql -U poker_hardening   # look inside
+docker compose down       # stop it
+```
+
+It listens on port 5433, and only on this machine.
+
 ```sh
 pnpm install
 pnpm check      # linter and formatter
