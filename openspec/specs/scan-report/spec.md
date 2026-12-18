@@ -55,3 +55,10 @@ The system SHALL keep the facts and query results of each scan beside its report
 - **WHEN** a scan completes
 - **THEN** its facts, its query results and its report are together in a folder for that scan
 - **AND** earlier scans' folders are unchanged
+
+### Requirement: Report each kind as its own rule
+The system SHALL describe each kind as its own SARIF rule, with its CWE, and give each result the rule of its kind.
+
+#### Scenario: An XSS finding
+- **WHEN** an `xss` candidate is a finding
+- **THEN** its result has rule `xss`, which links to CWE-79
