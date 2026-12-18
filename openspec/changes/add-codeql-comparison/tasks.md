@@ -15,4 +15,4 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 ## 3. Results
 
-- [ ] 3.1 Compare the practice app, the backend before its fix and the backend after it, and record what each analyzer missed and why in `README.md`; verify by running all three for real
+- [x] 3.1 Compare the practice app, the backend before its fix and the backend after it, and record what each analyzer missed and why in `README.md`; verify by running all three for real

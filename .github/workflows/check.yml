@@ -35,4 +35,11 @@ jobs:
         run: |
           scripts/install-codeql.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Cache compiled CodeQL queries
+        uses: actions/cache@v6
+        with:
+          path: ~/.codeql/compile-cache
+          key: codeql-queries-${{ hashFiles('scripts/install-codeql.sh', 'codeql/**') }}
+      - name: Compile CodeQL queries
+        run: codeql query compile --threads=0 --additional-packs=codeql codeql/queries/HonoOpenRedirect.ql
       - run: pnpm test

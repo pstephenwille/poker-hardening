@@ -86,6 +86,40 @@ pnpm verify:planted
 
 The first run takes about 40 seconds, and fails if any answer is wrong. Later runs reuse the stored verdicts and take about a second, until the practice app or the prompt changes.
 
+## Comparing with CodeQL
+
+[CodeQL](https://codeql.github.com) is the established analyzer that this one imitates. To run both on the same code and see where they differ:
+
+```sh
+pnpm compare ../backend-poker-timer/packages/api
+```
+
+It scans as usual, then runs CodeQL on the same directory and prints a row for every redirect either one reported. CodeQL's report and the comparison are saved next to the scanner's report, as `codeql.sarif` and `comparison.json`. CodeQL adds about 15 seconds, or 45 the first time, while it compiles its query.
+
+Out of the box, CodeQL reports nothing in either app, because it has no model of Hono. `codeql/` teaches it:
+
+- `codeql/hono-models/` is a model pack: data that tells CodeQL that `c.req.query()` is a visitor's input and the first argument of `c.redirect()` is where the browser is sent. These are the scanner's own sources and sinks.
+- `codeql/queries/HonoOpenRedirect.ql` is CodeQL's own open-redirect query, with one addition: input declared in a model pack counts. As shipped, the query only takes input from frameworks built into CodeQL, such as Express.
+
+### What the comparison showed
+
+With CodeQL 2.27.6 on 18 December 2026:
+
+| Code                               | Redirect             | Scanner | CodeQL       | Why they differ                                                                                               |
+| ---------------------------------- | -------------------- | ------- | ------------ | ------------------------------------------------------------------------------------------------------------- |
+| Practice app                       | `/continue`          | finding | reported     |                                                                                                               |
+|                                    | `/welcome`           | finding | reported     |                                                                                                               |
+|                                    | `/invite`            | finding | not reported | CodeQL doesn't follow a value through `new URL()` or `URL.parse()`                                            |
+|                                    | `/account`           | cleared | not reported | They agree, but CodeQL loses the value at `URL.parse()`, as for `/invite`. It never checks `sameAppPath`      |
+|                                    | `/resume`            | finding | not reported | The value goes through a cookie, and CodeQL doesn't connect a cookie's write to its read                      |
+| Backend before its fix (`e805b82`) | `auth-routes.ts:108` | finding | not reported | Both reasons: `sanitizeReturnTo` parses the value with `URL.parse()`, then it goes through the sign-in cookie |
+|                                    | `auth-routes.ts:57`  | cleared | not reported |                                                                                                               |
+| Backend after its fix (`2d95a54`)  | both redirects       | cleared | not reported | They agree, for the same two reasons                                                                          |
+
+CodeQL found nothing that the scanner missed. Where both say a redirect is safe, CodeQL says so only because it lost track of the value, not because it checked the code that protects it. The open redirect fixed in the backend's PR #47 was found only by the scanner.
+
+The URL parsing gap was checked with four variants of a redirect through `new URL()` and `URL.parse()`, reading `pathname`, `href` or both `pathname` and `search`. CodeQL reported none of them, and did report the same input passed through a template string.
+
 ## Development
 
 Needs Node 24, pnpm and [Soufflé](https://souffle-lang.github.io) 2.5, the program that runs the rules. On Ubuntu:
