@@ -49,3 +49,31 @@ describe("A candidate that can be reached by several paths", () => {
     ]);
   });
 });
+
+describe("A browser navigation that a query string value reaches", () => {
+  test("is a candidate of each kind of its sink", () => {
+    const place = (name: string, line: number) =>
+      `${name}\tmain.ts\t${line}\t1\t${line}\t2\n`;
+    const folder = temporaryFolder({
+      "node.facts": place("input", 1) + place("navigation", 2),
+      "flow.facts": "input\tnavigation\n",
+      "source.facts": "input\n",
+      "sink.facts": "navigation\topen-redirect\nnavigation\txss\n",
+      "cookieWrite.facts": "",
+      "cookieRead.facts": "",
+      "recognizedSanitizer.facts": "",
+    });
+
+    const candidates = findCandidates(folder, folder);
+
+    expect(
+      candidates.map(({ kind, path }) => [
+        kind,
+        path.map((step) => step.id).join(" → "),
+      ]),
+    ).toEqual([
+      ["open-redirect", "input → navigation"],
+      ["xss", "input → navigation"],
+    ]);
+  });
+});

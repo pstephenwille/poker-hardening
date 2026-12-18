@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Place } from "../extract/place.ts";
-import type { SinkKind } from "../extract/roles.ts";
+import { SINK_KINDS, type SinkKind } from "../extract/roles.ts";
 import { readRows } from "./read-rows.ts";
 import { runSouffle } from "./run-souffle.ts";
 
@@ -17,8 +17,8 @@ interface Step {
   to: string;
 }
 
-const OPEN_REDIRECT_RULE = fileURLToPath(
-  new URL("../../rules/open-redirect.dl", import.meta.url),
+const TAINT_RULE = fileURLToPath(
+  new URL("../../rules/taint.dl", import.meta.url),
 );
 
 function readPlaces(factsFolder: string): Map<string, Place> {
@@ -52,12 +52,21 @@ function shortestPath(source: string, sink: string, steps: Step[]): string[] {
   return path;
 }
 
+function sinkKindNamed(name: string): SinkKind {
+  const kind = SINK_KINDS.find((known) => known === name);
+  if (!kind) {
+    throw new Error(`The rule found a candidate of an unknown kind: ${name}`);
+  }
+  return kind;
+}
+
 function byPosition(left: Candidate, right: Candidate): number {
   return (
     left.sink.file.localeCompare(right.sink.file) ||
     left.sink.startLine - right.sink.startLine ||
     left.sink.startColumn - right.sink.startColumn ||
-    left.source.id.localeCompare(right.source.id)
+    left.source.id.localeCompare(right.source.id) ||
+    left.kind.localeCompare(right.kind)
   );
 }
 
@@ -65,7 +74,7 @@ export function findCandidates(
   factsFolder: string,
   outputFolder: string,
 ): Candidate[] {
-  runSouffle({ rulePath: OPEN_REDIRECT_RULE, factsFolder, outputFolder });
+  runSouffle({ rulePath: TAINT_RULE, factsFolder, outputFolder });
 
   const places = readPlaces(factsFolder);
   const placeNamed = (id: string): Place => {
@@ -78,14 +87,15 @@ export function findCandidates(
   const stepRows = readRows(join(outputFolder, "candidateStep.csv"));
 
   return readRows(join(outputFolder, "candidate.csv"))
-    .map(([source = "", sink = ""]): Candidate => {
+    .map(([source = "", sink = "", kind = ""]): Candidate => {
       const steps = stepRows
         .filter(
-          ([rowSource, rowSink]) => rowSource === source && rowSink === sink,
+          ([rowSource, rowSink, rowKind]) =>
+            rowSource === source && rowSink === sink && rowKind === kind,
         )
-        .map(([, , from = "", to = ""]) => ({ from, to }));
+        .map(([, , , from = "", to = ""]) => ({ from, to }));
       return {
-        kind: "open-redirect",
+        kind: sinkKindNamed(kind),
         source: placeNamed(source),
         sink: placeNamed(sink),
         path: shortestPath(source, sink, steps).map(placeNamed),

@@ -4,7 +4,7 @@ Each task is one GitHub issue and one pull request. Work test-first, and make ev
 
 ## 1. Kinds
 
-- [ ] 1.1 Carry the sink's kind through the Soufflé rule to each candidate, and clear a candidate only with a sanitizer of its kind; verify with tests of a sink of two kinds and a sanitizer of another kind
+- [x] 1.1 Carry the sink's kind through the Soufflé rule to each candidate, and clear a candidate only with a sanitizer of its kind; verify with tests of a sink of two kinds and a sanitizer of another kind
 - [ ] 1.2 Ask Claude about XSS with its own instructions, and keep the open redirect instructions unchanged; verify with a test of an XSS prompt and a test that an open redirect question's fingerprint hasn't changed
 - [ ] 1.3 Describe each kind as its own SARIF rule; verify with a schema-valid report that has an XSS result linked to CWE-79
 

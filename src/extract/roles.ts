@@ -5,7 +5,9 @@ import {
   SyntaxKind,
 } from "ts-morph";
 
-export type SinkKind = "open-redirect";
+export const SINK_KINDS = ["open-redirect", "xss"] as const;
+
+export type SinkKind = (typeof SINK_KINDS)[number];
 
 export interface Sink {
   node: Node;

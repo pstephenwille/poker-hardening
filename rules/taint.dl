@@ -1,0 +1,43 @@
+// A visitor's input reaches a sink. The sink's kind says what harm it can do:
+// open-redirect (CWE-601) or xss (CWE-79).
+
+.decl flow(from: symbol, to: symbol)
+.decl source(place: symbol)
+.decl sink(place: symbol, kind: symbol)
+.decl cookieWrite(name: symbol, place: symbol)
+.decl cookieRead(name: symbol, place: symbol)
+.decl recognizedSanitizer(place: symbol, kind: symbol)
+.input flow, source, sink, cookieWrite, cookieRead, recognizedSanitizer
+
+.decl movesTo(from: symbol, to: symbol)
+movesTo(from, to) :- flow(from, to).
+movesTo(written, read) :- cookieWrite(name, written), cookieRead(name, read).
+movesTo(written, read) :- cookieWrite("*", written), cookieRead(_, read).
+movesTo(written, read) :- cookieWrite(_, written), cookieRead("*", read).
+
+.decl sinkKind(kind: symbol)
+sinkKind(kind) :- sink(_, kind).
+
+.decl reachedFrom(source: symbol, place: symbol, kind: symbol)
+reachedFrom(source, source, kind) :- source(source), sinkKind(kind).
+reachedFrom(source, next, kind) :-
+    reachedFrom(source, place, kind),
+    movesTo(place, next),
+    !recognizedSanitizer(next, kind).
+
+.decl leadsTo(place: symbol, sink: symbol, kind: symbol)
+leadsTo(sink, sink, kind) :- sink(sink, kind).
+leadsTo(place, sink, kind) :- movesTo(place, next), leadsTo(next, sink, kind).
+
+.decl candidate(source: symbol, sink: symbol, kind: symbol)
+.output candidate
+candidate(source, sink, kind) :- reachedFrom(source, sink, kind), sink(sink, kind).
+
+.decl candidateStep(source: symbol, sink: symbol, kind: symbol, from: symbol, to: symbol)
+.output candidateStep
+candidateStep(source, sink, kind, from, to) :-
+    candidate(source, sink, kind),
+    reachedFrom(source, from, kind),
+    movesTo(from, to),
+    reachedFrom(source, to, kind),
+    leadsTo(to, sink, kind).
