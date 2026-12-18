@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { text } from "node:stream/consumers";
 import * as zod from "zod";
@@ -32,7 +33,7 @@ export type AskClaude = (prompt: Prompt) => Promise<ClaudeResponse>;
  * The judge should see only what the scanner gives it, so tools, personal settings and
  * connected services are all turned off.
  */
-function flagsFor(instructions: string): string[] {
+function flagsFor(instructions: string, model: string): string[] {
   return [
     "--print",
     "--safe-mode",
@@ -41,7 +42,7 @@ function flagsFor(instructions: string): string[] {
     "--tools",
     "",
     "--model",
-    JUDGE_MODEL,
+    model,
     "--effort",
     JUDGE_EFFORT,
     "--system-prompt",
@@ -100,7 +101,11 @@ export async function askClaudeCode(
   { instructions, question }: Prompt,
   command = "claude",
 ): Promise<ClaudeResponse> {
-  const output = await outputOf(command, flagsFor(instructions), question);
+  const output = await outputOf(
+    command,
+    flagsFor(instructions, JUDGE_MODEL),
+    question,
+  );
   const response = parseResponse(output);
   return {
     isError: response.is_error,
@@ -110,4 +115,19 @@ export async function askClaudeCode(
     answer: response.structured_output,
     models: Object.keys(response.modelUsage),
   };
+}
+
+/**
+ * Everything Claude Code is given goes into the fingerprint, so that a stored verdict is
+ * reused only for the very same question.
+ */
+export function questionFingerprintOf(
+  { instructions, question }: Prompt,
+  model: string = JUDGE_MODEL,
+): string {
+  const everythingSent = JSON.stringify([
+    flagsFor(instructions, model),
+    question,
+  ]);
+  return createHash("sha256").update(everythingSent).digest("hex");
 }
