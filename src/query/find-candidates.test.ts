@@ -44,6 +44,8 @@ describe("A candidate that can be reached by several paths", () => {
       "cookieWrite.facts": "",
       "cookieRead.facts": "",
       "recognizedSanitizer.facts": "",
+      "callArgument.facts": "",
+      "callResult.facts": "",
     });
 
     const [candidate] = findCandidates(folder, folder);
@@ -67,6 +69,8 @@ describe("A browser navigation that a query string value reaches", () => {
       "cookieWrite.facts": "",
       "cookieRead.facts": "",
       "recognizedSanitizer.facts": "",
+      "callArgument.facts": "",
+      "callResult.facts": "",
     });
 
     const candidates = findCandidates(folder, folder);

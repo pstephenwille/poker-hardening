@@ -100,16 +100,22 @@ function flowsThroughFunction(
       ? callArguments.slice(index)
       : callArguments.slice(index, index + 1);
     return values.flatMap((value) =>
-      declaredNames(parameter.getNameNode()).map((name) => ({
-        from: value,
-        to: name,
-      })),
+      declaredNames(parameter.getNameNode()).map(
+        (name): Flow => ({
+          from: value,
+          to: name,
+          call: { site: call, direction: "into" },
+        }),
+      ),
     );
   });
-  const intoResult = returnedExpressions(called).map((expression) => ({
-    from: expression,
-    to: call,
-  }));
+  const intoResult = returnedExpressions(called).map(
+    (expression): Flow => ({
+      from: expression,
+      to: call,
+      call: { site: call, direction: "out of" },
+    }),
+  );
   return [...intoParameters, ...intoResult];
 }
 

@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Node, Project } from "ts-morph";
 import { findCookieReads, findCookieWrites } from "./cookies.ts";
+import type { CallStep } from "./flow.ts";
 import { findFlowsBetweenFunctions } from "./flow-between-functions.ts";
 import { findFlowsIntoComponents } from "./flow-into-components.ts";
 import { findFlowsWithinFunctions } from "./flow-within-functions.ts";
@@ -42,7 +43,11 @@ export function extractFacts(
   );
 
   const places = [
-    ...flows.flatMap((flow) => [flow.from, flow.to]),
+    ...flows.flatMap((flow) => [
+      flow.from,
+      flow.to,
+      ...(flow.call ? [flow.call.site] : []),
+    ]),
     ...sources,
     ...sinks.map((sink) => sink.node),
     ...cookieWrites.map((write) => write.node),
@@ -64,11 +69,21 @@ export function extractFacts(
       place.endColumn,
     ]),
   );
+  const callRows = (direction: CallStep["direction"]) =>
+    flows.flatMap(({ from, to, call }) =>
+      call?.direction === direction
+        ? [[placeId(call.site), placeId(from), placeId(to)]]
+        : [],
+    );
   writeRelation(
     folder,
     "flow",
-    flows.map((flow) => [placeId(flow.from), placeId(flow.to)]),
+    flows
+      .filter((flow) => !flow.call)
+      .map((flow) => [placeId(flow.from), placeId(flow.to)]),
   );
+  writeRelation(folder, "callArgument", callRows("into"));
+  writeRelation(folder, "callResult", callRows("out of"));
   writeRelation(
     folder,
     "source",
